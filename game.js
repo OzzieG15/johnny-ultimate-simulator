@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const t = '?t=' + Date.now();
-const [{ sfx, TRACKS }, { ARENAS, createArenaManager }, { UNITS, WAVES }, { WEAPONS }, { createBattleManager }, { createBossLab }] = await Promise.all([
+const [{ sfx, TRACKS }, { ARENAS, createArenaManager }, { UNITS, WAVES }, { WEAPONS }, { createBattleManager }, { createBossLab, ARMORS }] = await Promise.all([
   import('./audio.js' + t), import('./arenas.js' + t), import('./units.js' + t),
   import('./weapons.js' + t), import('./battle.js' + t), import('./bosslab.js' + t)
 ]);
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 180);
-camera.position.set(0, 20, 30);
+camera.position.set(0, 18, 26);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -17,6 +17,9 @@ document.body.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.5, 0);
 controls.enableDamping = true;
+controls.minDistance = 8;
+controls.maxDistance = 40;
+controls.maxPolarAngle = Math.PI * 0.45;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
 const dirLight = new THREE.DirectionalLight(0xffffff, 2.8);
 dirLight.position.set(10, 22, 14);
@@ -35,17 +38,20 @@ const mkBtn = (parent, txt, bg, fn, flex = '1') => {
   b.style.cssText = `flex:${flex};padding:9px 8px;border:none;border-radius:10px;background:${bg};color:#fff;font-weight:800;font-size:13px;cursor:pointer`;
   b.onclick = fn; parent.appendChild(b); return b;
 };
-const modeBtn = mkBtn(topBar, '🏆 Campaign', '#7c3aed', () => {
-  appMode = appMode === 'campaign' ? 'sandbox' : appMode === 'sandbox' ? 'lab' : 'campaign';
-  modeBtn.textContent = appMode === 'campaign' ? '🏆 Campaign' : appMode === 'sandbox' ? '🧪 Sandbox' : '🦖 Johnny Lab';
-  battle.state.mode = appMode === 'sandbox' ? 'sandbox' : 'campaign';
+const modes = ['campaign', 'survival', 'sandbox', 'lab'];
+const modeLabels = { campaign: '🏆 Campaign', survival: '🦖 1vAll Survival', sandbox: '🧪 Sandbox', lab: '🎨 Johnny Lab' };
+const modeBtn = mkBtn(topBar, '🏆 Campaign', '#7c3aed', async () => {
+  appMode = modes[(modes.indexOf(appMode) + 1) % modes.length];
+  modeBtn.textContent = modeLabels[appMode];
+  battle.state.mode = appMode === 'lab' ? 'campaign' : appMode;
   teamBtn.style.display = appMode === 'sandbox' ? 'block' : 'none';
-  pickRow.style.display = appMode === 'lab' ? 'none' : 'flex';
+  pickRow.style.display = (appMode === 'lab' || appMode === 'survival') ? 'none' : 'flex';
   battleBar.style.display = appMode === 'lab' ? 'none' : 'flex';
   labBar.style.display = appMode === 'lab' ? 'flex' : 'none';
   bossLab.setVisible(appMode === 'lab');
-  if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; status.textContent = '🦖 Customize Johnny & Test Ultimates!'; }
-  else { refreshUnitList(); battle.loadWave(battle.state.wave); }
+  if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; status.textContent = '🎨 Customize Johnny & Test Ultimates!'; }
+  else if (appMode === 'survival') { dropZone.visible = false; await battle.startSurvival(true); }
+  else { refreshUnitList(); await battle.loadWave(battle.state.wave); }
 });
 const teamBtn = mkBtn(topBar, '🔵 Blue Team', '#2563eb', () => {
   spawnTeam = spawnTeam === 'blue' ? 'red' : 'blue';
@@ -53,9 +59,7 @@ const teamBtn = mkBtn(topBar, '🔵 Blue Team', '#2563eb', () => {
   teamBtn.style.background = spawnTeam === 'blue' ? '#2563eb' : '#e11d48';
 });
 teamBtn.style.display = 'none';
-const gearBtn = mkBtn(topBar, '⚙️', '#334155', () => {
-  drawer.style.display = drawer.style.display === 'none' ? 'flex' : 'none';
-}, '0 0 42px');
+const gearBtn = mkBtn(topBar, '⚙️', '#334155', () => { drawer.style.display = drawer.style.display === 'none' ? 'flex' : 'none'; }, '0 0 42px');
 const drawer = document.createElement('div');
 drawer.style.cssText = 'position:fixed;top:108px;left:12px;right:12px;display:none;flex-wrap:wrap;gap:6px;background:rgba(15,23,42,0.94);padding:10px;border-radius:12px;border:1px solid #38bdf8;z-index:25;';
 document.body.appendChild(drawer);
@@ -63,8 +67,7 @@ const mkSel = (parent, items, fn) => {
   const s = document.createElement('select');
   s.style.cssText = 'flex:1;min-width:130px;padding:8px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #38bdf8;font-size:13px;';
   items.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.label || it.name; s.appendChild(o); });
-  s.onchange = () => fn(Number(s.value));
-  parent.appendChild(s); return s;
+  s.onchange = () => fn(Number(s.value)); parent.appendChild(s); return s;
 };
 mkSel(drawer, ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); status.textContent = 'Arena: ' + a.name; });
 mkSel(drawer, TRACKS, (i) => sfx.setTrack(i));
@@ -77,37 +80,35 @@ const muteBtn = mkBtn(drawer, '🔊 Sound On', '#475569', () => {
 const dock = document.createElement('div');
 dock.style.cssText = 'position:fixed;bottom:12px;left:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:20;';
 document.body.appendChild(dock);
-const pickRow = document.createElement('div');
-pickRow.style.cssText = 'display:flex;gap:6px;';
-dock.appendChild(pickRow);
-const unitSel = mkSel(pickRow, UNITS.map((u) => ({ label: `${u.name} (${u.cost}🪙)` })), () => {});
+const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:6px;'; dock.appendChild(pickRow);
+const unitSel = mkSel(pickRow, [], () => {});
 const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `${w.name} (+${w.cost}🪙)` : w.name })), () => {});
 function refreshUnitList() {
   unitSel.innerHTML = '';
   UNITS.forEach((u, i) => {
-    const locked = u.locked && !battle.state.unlockedJohnny && appMode === 'campaign';
+    const locked = appMode === 'campaign' && ((u.minWave || 1) > battle.state.wave || (u.locked && !battle.state.unlockedJohnny));
+    if (locked && (u.minWave || 1) > battle.state.wave + 2) return;
     const o = document.createElement('option'); o.value = i; o.disabled = locked;
-    o.textContent = locked ? `🔒 ${u.name} (W15)` : `${u.name} (${u.cost}🪙)`;
+    o.textContent = locked ? `🔒 ${u.name} (W${u.minWave})` : `${u.name} (${u.cost}🪙)`;
     unitSel.appendChild(o);
   });
 }
 function updateHud() {
   if (appMode === 'lab') return;
   const s = battle.state, w = WAVES[s.wave - 1];
-  const reds = battle.fighters.filter((f) => f.team === 'red').length;
-  const blues = battle.fighters.filter((f) => f.team === 'blue').length;
+  const reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
   dropZone.visible = !s.running && appMode === 'campaign';
   nextBtn.textContent = (!s.running && reds === 0 && blues > 0) ? '⏭️ Next Wave!' : '🔄 Reset';
-  if (appMode === 'sandbox') status.textContent = `🧪 Tap floor to place | 🔵 ${blues} vs 🔴 ${reds}`;
+  if (appMode === 'survival') status.textContent = `🦖 1vALL SURVIVAL — Wave ${s.survWave} | Enemies Left: ${reds}`;
+  else if (appMode === 'sandbox') status.textContent = `🧪 Tap floor to place | 🔵 ${blues} vs 🔴 ${reds}`;
   else if (!s.running && reds === 0 && blues > 0) status.textContent = `🎉 VICTORY! ${s.coins}🪙 — Tap Next Wave!`;
   else status.textContent = `🪙 ${s.coins} | ${w.title} | 🔵 ${blues} vs 🔴 ${reds}`;
 }
 const battle = createBattleManager(scene, sfx, updateHud);
 refreshUnitList();
 async function deployAt(x, z) {
-  if (battle.state.running || appMode === 'lab') return;
-  const u = UNITS[Number(unitSel.value) || 0], w = WEAPONS[Number(wpnSel.value) || 0];
-  const totalCost = u.cost + w.cost;
+  if (battle.state.running || appMode === 'lab' || appMode === 'survival') return;
+  const u = UNITS[Number(unitSel.value) || 0], w = WEAPONS[Number(wpnSel.value) || 0], totalCost = u.cost + w.cost;
   if (appMode === 'campaign') {
     if (z < 1) z = 10 + Math.random() * 8;
     if (battle.state.coins < totalCost) { status.textContent = `Need ${totalCost}🪙! (Have ${battle.state.coins}🪙)`; sfx.play('hit'); return; }
@@ -126,9 +127,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const hit = new THREE.Vector3();
   if (ray.ray.intersectPlane(plane, hit) && hit.length() < 37) deployAt(hit.x, hit.z);
 });
-const battleBar = document.createElement('div');
-battleBar.style.cssText = 'display:flex;gap:6px;';
-dock.appendChild(battleBar);
+const battleBar = document.createElement('div'); battleBar.style.cssText = 'display:flex;gap:6px;'; dock.appendChild(battleBar);
 mkBtn(battleBar, '➕ Place', '#0284c7', () => {
   const col = (blueCount % 6) - 2.5, row = Math.floor(blueCount / 6) % 4; blueCount++;
   deployAt(col * 2.7, (appMode === 'sandbox' && spawnTeam === 'red') ? -12 - row * 2.6 : 12 + row * 2.6);
@@ -142,13 +141,17 @@ mkBtn(battleBar, '💪 +Power', '#9333ea', () => {
 });
 const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   blueCount = 0;
+  if (appMode === 'survival') { await battle.startSurvival(true); return; }
   battle.clearTeam(appMode === 'campaign' ? 'blue' : null);
-  await battle.loadWave(battle.state.wave);
+  refreshUnitList(); await battle.loadWave(battle.state.wave);
 });
-const labBar = document.createElement('div');
-labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;';
-dock.appendChild(labBar);
-mkBtn(labBar, '🎨 Godzilla Skin', '#0ea5e9', () => status.textContent = bossLab.cycleArmor());
+const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;'; dock.appendChild(labBar);
+mkBtn(labBar, '🎨 Godzilla Skin', '#0ea5e9', () => {
+  const label = bossLab.cycleArmor();
+  const found = ARMORS.find((a) => a.name === label);
+  battle.state.johnnyColor = (found && found.hex) || 0x00f0ff;
+  status.textContent = label + ' (Active in Battle!)';
+});
 mkBtn(labBar, '🎒 Back-Mount', '#8b5cf6', () => status.textContent = bossLab.cycleMount());
 mkBtn(labBar, '🔥 Atomic', '#2563eb', () => bossLab.triggerUltimate('atomic'));
 mkBtn(labBar, '☄️ Meteor', '#ea580c', () => bossLab.triggerUltimate('meteor'));
@@ -159,9 +162,6 @@ const clock = new THREE.Clock();
 (function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  arenaMgr.update(dt);
-  battle.update(dt, camera);
-  bossLab.update(dt, clock.elapsedTime);
-  controls.update();
-  renderer.render(scene, camera);
+  arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime);
+  controls.update(); renderer.render(scene, camera);
 })();
