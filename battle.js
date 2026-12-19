@@ -60,9 +60,9 @@ export function createBattleManager(scene, sfx, onState) {
   async function spawn(unitId, team, x, z, customSize = null, weaponId = 'none') {
     const def = UNITS.find((u) => u.id === unitId) || UNITS[0];
     const { mesh, clips } = await loadModel(def.file);
-    const rawH = Math.max(0.4, new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3()).y);
     const targetH = customSize || def.size || 1.4;
-    const sc = targetH / rawH; mesh.scale.setScalar(sc); mesh.position.set(x, 0, z);
+    const sc = Math.min(3.2, Math.max(0.55, targetH * 0.58));
+    mesh.scale.setScalar(sc); mesh.position.set(x, 0, z);
     mesh.rotation.y = team === 'blue' ? Math.PI : 0;
     const isJohnny = def.id === 'hero_johnny' || def.id === 'johnny';
     const jCol = team === 'blue' ? state.johnnyColor : 0xff1aff;
@@ -75,11 +75,11 @@ export function createBattleManager(scene, sfx, onState) {
       if (ic) actions.idle = mixer.clipAction(ic); if (rc) actions.run = mixer.clipAction(rc); if (ac) actions.atk = mixer.clipAction(ac);
       if (actions.idle) actions.idle.play();
     }
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55 * targetH, 0.72 * targetH, 24), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x38bdf8 : 0xf43f5e, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55 * sc, 0.75 * sc, 24), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x38bdf8 : 0xf43f5e, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; mesh.add(ring);
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
     const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x22c55e : 0xef4444, side: THREE.DoubleSide }));
-    hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = rawH + 0.35; mesh.add(hpBg); scene.add(mesh);
+    hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = 2.1; mesh.add(hpBg); scene.add(mesh);
     const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : 1) * (customSize ? 2.2 : 1));
     const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : 1));
     fighters.push({ id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, atkCount: 0, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd, sc: targetH, cd: 0, boss: !!def.boss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color });
@@ -92,27 +92,27 @@ export function createBattleManager(scene, sfx, onState) {
   }
   async function loadWave(wNum) {
     state.wave = Math.max(1, Math.min(15, wNum)); state.running = false; state.waveStartCoins = state.coins; clearTeam('red');
-    const w = WAVES[state.wave - 1]; let idx = 0;
+    const w = WAVES[state.wave - 1], jobs = []; let idx = 0;
     for (const [uid, count, sz] of w.enemies) {
       for (let c = 0; c < count; c++) {
         const col = (idx % 6) - 2.5, row = Math.floor(idx / 6);
         const wpn = state.wave >= 8 && idx % 4 === 0 ? 'plasma' : state.wave >= 5 && idx % 5 === 0 ? 'rockets' : 'none';
-        await spawn(uid, 'red', col * 2.6 + (Math.random() - 0.5), -14 - row * 2.5, sz || null, wpn); idx++;
+        jobs.push(spawn(uid, 'red', col * 2.6 + (Math.random() - 0.5), -14 - row * 2.5, sz || null, wpn)); idx++;
       }
     }
-    onState(state, fighters);
+    await Promise.all(jobs); onState(state, fighters);
   }
   async function startSurvival(reset = true) {
     state.mode = 'survival'; state.running = false;
-    if (reset) { state.survWave = 1; clearTeam(); await spawn('johnny', 'blue', 0, 4, 3.6); }
+    if (reset) { state.survWave = 1; clearTeam(); await spawn('johnny', 'blue', 0, 2, 3.2); }
     else clearTeam('red');
-    const count = 8 + state.survWave * 4;
+    const count = 8 + state.survWave * 4, jobs = [];
     const pool = UNITS.filter((u) => !u.boss && u.id !== 'hero_johnny' && u.minWave <= Math.min(14, state.survWave * 2));
     for (let i = 0; i < count; i++) {
       const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2;
-      await spawn(u.id, 'red', Math.cos(ang) * 24, Math.sin(ang) * 24);
+      jobs.push(spawn(u.id, 'red', Math.cos(ang) * 18, Math.sin(ang) * 18));
     }
-    state.running = true; onState(state, fighters);
+    await Promise.all(jobs); state.running = true; onState(state, fighters);
   }
   function startBattle() {
     if (!fighters.some((f) => f.team === 'blue') || !fighters.some((f) => f.team === 'red')) return false;
