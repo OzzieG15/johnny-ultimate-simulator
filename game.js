@@ -104,11 +104,11 @@ new GLTFLoader().load('./Johnny Unleashed.glb', (gltf) => {
     addPart(new THREE.BoxGeometry(0.14, 0.03, 0.03), [0, 1.88, 0.11]);
   addPart(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), [0, 1.5, 0.16], [Math.PI / 2, 0, 0]);
   [[-0.12, 0.68, 0.03], [0.12, 0.68, 0.03]].forEach((p) => addPart(new THREE.BoxGeometry(0.035, 0.025, 0.02), p));
-  [[0, 2.04, 0.02, 0.12, 0.025, -0.3], [0, 2.04, -0.04, 0.14, 0.028, -0.45], [0, 2.01, -0.1, 0.13, 0.025, -0.6], [0, 1.96, -0.15, 0.11, 0.022, -0.75]].forEach(([x, y, z, len, r, rx]) => {
+    [[0, 1.97, 0.01, 0.11, 0.024, -0.25], [0, 1.97, -0.04, 0.13, 0.026, -0.42], [0, 1.94, -0.09, 0.12, 0.024, -0.58], [0, 1.89, -0.14, 0.1, 0.021, -0.75]].forEach(([x, y, z, len, r, rx]) => {
     addPart(new THREE.CylinderGeometry(0, r, len, 4), [x, y, z], [rx, 0, 0]);
   });
-  [[0, 1.72, -0.17, 0.16, 0.03], [0, 1.52, -0.21, 0.24, 0.04], [0, 1.3, -0.22, 0.24, 0.04], [0, 1.08, -0.19, 0.18, 0.03]].forEach(([x, y, z, len, r]) => {
-    addPart(new THREE.CylinderGeometry(0, r, len, 3), [x, y, z], [-0.95, 0, 0]);
+  [[0, 1.72, -0.23, 0.24, 0.036], [0, 1.52, -0.28, 0.34, 0.048], [0, 1.3, -0.29, 0.34, 0.048], [0, 1.08, -0.24, 0.24, 0.036], [-0.12, 0.22, -0.11, 0.14, 0.024], [0.12, 0.22, -0.11, 0.14, 0.024]].forEach(([x, y, z, len, r]) => {
+    addPart(new THREE.CylinderGeometry(0, r, len, 3), [x, y, z], [-1.05, 0, 0]);
   });
   auraLight = new THREE.PointLight(0x00f0ff, 3.8, 8); auraLight.position.set(0, 1.5, 0.5); auraLight.visible = false; johnny.add(auraLight);
   auraRing = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 36), new THREE.MeshBasicMaterial({ color: 0x64748b, side: THREE.DoubleSide }));
