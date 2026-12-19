@@ -64,26 +64,26 @@ const mkBtn = (label, bg, fn) => {
   b.onclick = fn;
   bar.appendChild(b);
 };
-let johnny = null, animMode = 'idle', animTimer = 0, godzillaOn = false;
-const spikes = [], origMats = new Map(), particles = [];
+let johnny = null, animMode = 'idle', animTimer = 0, godzillaOn = false, auraLight = null;
+const godzillaParts = [], origMats = new Map(), particles = [];
 function toggleGodzilla() {
   if (!johnny) return;
   godzillaOn = !godzillaOn;
   sfx.play(godzillaOn ? 'johnnyEntrance' : 'laser');
   johnny.traverse((c) => {
-    if (!c.isMesh) return;
+    if (!c.isMesh || godzillaParts.includes(c)) return;
     if (godzillaOn) {
       if (!origMats.has(c)) origMats.set(c, c.material);
       const m = c.material.clone();
-      m.color.multiplyScalar(0.45);
-      m.emissive = new THREE.Color(0x0284c7);
-      m.emissiveIntensity = 0.35;
-      m.metalness = 0.7;
+      m.color.multiplyScalar(0.5);
+      m.metalness = 0.8;
+      m.roughness = 0.35;
       c.material = m;
     } else if (origMats.has(c)) c.material = origMats.get(c);
   });
-  spikes.forEach(s => s.visible = godzillaOn);
-  status.textContent = godzillaOn ? 'Godzilla Atomic Armor ON!' : 'Original Armor';
+  godzillaParts.forEach(p => p.visible = godzillaOn);
+  if (auraLight) auraLight.visible = godzillaOn;
+  status.textContent = godzillaOn ? 'Godzilla Atomic Armor ON!' : 'Original Tactical Armor';
 }
 function spawnAtomicBreath() {
   sfx.play('atomic');
@@ -103,14 +103,23 @@ new GLTFLoader().load('./Johnny Unleashed.glb', (gltf) => {
   johnny = gltf.scene;
   johnny.scale.setScalar(2.2);
   johnny.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-  const sMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.4, roughness: 0.2 });
-  [[0, 1.65, -0.18, 0.26], [0, 1.35, -0.26, 0.34], [0, 1.05, -0.28, 0.3], [-0.32, 1.45, -0.05, 0.22], [0.32, 1.45, -0.05, 0.22]].forEach(([x, y, z, h]) => {
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, h, 5), sMat);
-    sp.position.set(x, y, z); sp.rotation.x = -0.45; sp.visible = false;
-    johnny.add(sp); spikes.push(sp);
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0ea5e9, emissiveIntensity: 2.2, roughness: 0.15 });
+  const addPart = (geo, pos, rot = [0, 0, 0]) => {
+    const m = new THREE.Mesh(geo, glowMat);
+    m.position.set(...pos); m.rotation.set(...rot); m.visible = false;
+    johnny.add(m); godzillaParts.push(m);
+  };
+  addPart(new THREE.BoxGeometry(0.24, 0.055, 0.14), [0, 1.56, 0.14]);
+  addPart(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 8), [0, 1.24, 0.17], [Math.PI / 2, 0, 0]);
+  [[-0.14, 0.56, 0.12], [0.14, 0.56, 0.12]].forEach(p => addPart(new THREE.BoxGeometry(0.09, 0.09, 0.04), p));
+  [[0, 1.52, -0.18, 0.18], [0, 1.34, -0.22, 0.28], [0, 1.14, -0.24, 0.26], [0, 0.94, -0.22, 0.2], [-0.11, 1.26, -0.2, 0.19], [0.11, 1.26, -0.2, 0.19]].forEach(([x, y, z, h]) => {
+    addPart(new THREE.BoxGeometry(0.04, h, 0.16), [x, y, z], [-0.5, 0, 0]);
   });
+  auraLight = new THREE.PointLight(0x38bdf8, 4, 6);
+  auraLight.position.set(0, 1.4, -0.3); auraLight.visible = false;
+  johnny.add(auraLight);
   scene.add(johnny);
-  status.textContent = 'Johnny Ready! Pick a track & test!';
+  status.textContent = 'Johnny Ready! Drag around him to inspect!';
 });
 const clock = new THREE.Clock();
 (function animate() {
