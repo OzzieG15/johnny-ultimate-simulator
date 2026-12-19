@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { UNITS, WAVES } from './units.js';
 export function createBattleManager(scene, sfx, onState) {
   const loader = new GLTFLoader();
   const cache = new Map();
   const fighters = [];
-  const state = { mode: 'campaign', wave: 1, coins: 150, running: false, unlockedJohnny: false, hpMult: 1, dmgMult: 1 };
+  const state = { mode: 'campaign', wave: 1, coins: 300, waveStartCoins: 300, running: false, unlockedJohnny: false, hpMult: 1.25, dmgMult: 1.15 };
   function loadModel(file) {
     if (!cache.has(file)) {
       cache.set(file, new Promise((res) => {
@@ -16,7 +17,7 @@ export function createBattleManager(scene, sfx, onState) {
         });
       }));
     }
-    return cache.get(file).then((orig) => orig.clone());
+    return cache.get(file).then((orig) => SkeletonUtils.clone(orig));
   }
   async function spawn(unitId, team, x, z, customScale = null) {
     const def = UNITS.find((u) => u.id === unitId) || UNITS[0];
@@ -47,6 +48,7 @@ export function createBattleManager(scene, sfx, onState) {
   async function loadWave(wNum) {
     state.wave = Math.max(1, Math.min(15, wNum));
     state.running = false;
+    state.waveStartCoins = state.coins;
     clearTeam('red');
     const w = WAVES[state.wave - 1];
     let idx = 0;
@@ -69,9 +71,8 @@ export function createBattleManager(scene, sfx, onState) {
   function update(dt, camera) {
     for (const f of fighters) f.hpBg.lookAt(camera.position);
     if (!state.running) return;
-    for (let i = fighters.length - 1; i >= 0; i--) {
-      const f = fighters[i];
-      if (!f || f.hp <= 0) continue;
+    for (const f of [...fighters]) {
+      if (f.hp <= 0) continue;
       let target = null, best = Infinity;
       for (const o of fighters) {
         if (o.team !== f.team && o.hp > 0) {
@@ -86,7 +87,7 @@ export function createBattleManager(scene, sfx, onState) {
       if (best > reach) {
         f.mesh.position.x += (dx / best) * f.spd * dt;
         f.mesh.position.z += (dz / best) * f.spd * dt;
-        f.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.012 + i)) * 0.16;
+        f.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.012 + f.sc * 5)) * 0.16;
       } else {
         f.mesh.position.y = 0;
         f.cd -= dt;
@@ -101,7 +102,6 @@ export function createBattleManager(scene, sfx, onState) {
             scene.remove(target.mesh);
             const ti = fighters.indexOf(target);
             if (ti > -1) fighters.splice(ti, 1);
-            if (ti < i) i--;
           }
         }
       }
@@ -118,6 +118,8 @@ export function createBattleManager(scene, sfx, onState) {
           if (state.wave === 15) state.unlockedJohnny = true;
           else state.wave++;
         }
+      } else if (state.mode === 'campaign') {
+        state.coins = state.waveStartCoins;
       }
       onState(state, fighters);
     }
