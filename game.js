@@ -19,7 +19,6 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
 const dirLight = new THREE.DirectionalLight(0xffffff, 2.8);
 dirLight.position.set(8, 16, 10); dirLight.castShadow = true; scene.add(dirLight);
 const arenaMgr = createArenaManager(scene);
-scene.add(new THREE.GridHelper(32, 32, 0x38bdf8, 0x334155));
 const topBar = document.createElement('div');
 topBar.style.cssText = 'position:fixed;top:68px;left:12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:94%;z-index:20';
 document.body.appendChild(topBar);
