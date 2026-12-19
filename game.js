@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { sfx, TRACKS } from './audio.js';
+import { sfx, TRACKS } from './audio.js?v=2';
 import { ARENAS, createArenaManager } from './arenas.js?v=4';
 import { UNITS, WAVES } from './units.js';
 import { createBattleManager } from './battle.js?v=2';
