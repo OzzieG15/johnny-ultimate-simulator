@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { sfx, TRACKS } from './audio.js';
+import { ARENAS, createArenaManager } from './arenas.js';
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0f172a);
-scene.fog = new THREE.Fog(0x0f172a, 25, 70);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 120);
 camera.position.set(0, 6, 14);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -16,19 +15,22 @@ document.body.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 2, 0);
 controls.enableDamping = true;
-scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.6));
-const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.8);
 dirLight.position.set(8, 16, 10); dirLight.castShadow = true; scene.add(dirLight);
-const floor = new THREE.Mesh(new THREE.CircleGeometry(22, 48), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }));
-floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-scene.add(new THREE.GridHelper(32, 32, 0x00f0ff, 0x334155));
+const arenaMgr = createArenaManager(scene);
+scene.add(new THREE.GridHelper(32, 32, 0x38bdf8, 0x334155));
 const topBar = document.createElement('div');
-topBar.style.cssText = 'position:fixed;top:68px;left:12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;z-index:20';
+topBar.style.cssText = 'position:fixed;top:68px;left:12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:94%;z-index:20';
 document.body.appendChild(topBar);
-const sel = document.createElement('select');
-sel.style.cssText = 'padding:7px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #00f0ff;font-size:12px';
-TRACKS.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t.name; sel.appendChild(o); });
-sel.onchange = () => sfx.setTrack(Number(sel.value)); topBar.appendChild(sel);
+const mkSel = (items, fn) => {
+  const s = document.createElement('select');
+  s.style.cssText = 'padding:7px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #38bdf8;font-size:12px;max-width:150px';
+  items.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.name; s.appendChild(o); });
+  s.onchange = () => fn(Number(s.value)); topBar.appendChild(s); return s;
+};
+mkSel(ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); status.textContent = 'Arena: ' + a.name; });
+mkSel(TRACKS, (i) => sfx.setTrack(i));
 const mBtn = document.createElement('button');
 mBtn.textContent = '🎵 Music'; mBtn.style.cssText = 'padding:7px 9px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-weight:700;font-size:12px';
 mBtn.onclick = () => { mBtn.textContent = sfx.toggleMusic() ? '🎵 Music' : '🎵 Off'; }; topBar.appendChild(mBtn);
@@ -66,7 +68,7 @@ function cycleGodzilla() {
     if (!c.isMesh || gParts.includes(c)) return;
     if (active) {
       if (!origMats.has(c)) origMats.set(c, c.material);
-      const m = c.material.clone(); m.color.multiplyScalar(0.85); m.metalness = 0.65; m.roughness = 0.3; c.material = m;
+      const m = c.material.clone(); m.metalness = 0.25; m.roughness = 0.4; c.material = m;
     } else if (origMats.has(c)) c.material = origMats.get(c);
   });
   if (active && glowMat) { glowMat.color.setHex(gm.hex); glowMat.emissive.setHex(gm.hex); }
@@ -108,7 +110,7 @@ new GLTFLoader().load('./Johnny Unleashed.glb', (gltf) => {
   auraLight = new THREE.PointLight(0x00f0ff, 3.8, 6); auraLight.position.set(0, 1.5, 0.5); auraLight.visible = false; johnny.add(auraLight);
   auraRing = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 36), new THREE.MeshBasicMaterial({ color: 0x64748b, side: THREE.DoubleSide }));
   auraRing.rotation.x = -Math.PI / 2; auraRing.position.y = 0.03; scene.add(auraRing);
-  scene.add(johnny); status.textContent = 'Johnny Ready! Tap Godzilla Mode to cycle colors!';
+  scene.add(johnny); status.textContent = 'Johnny Ready! Switch Arenas & Godzilla Modes!';
 });
 const clock = new THREE.Clock();
 (function animate() {
