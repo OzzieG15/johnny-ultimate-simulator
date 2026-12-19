@@ -1,0 +1,89 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+export const ARMORS = [
+  { name: '🎨 Original Armor', hex: null, metal: 0.2 },
+  { name: '👑 Cyber Gold', hex: 0xfacc15, metal: 0.75 },
+  { name: '🌋 Molten Lava', hex: 0xff4500, metal: 0.35 },
+  { name: '🔮 Neon Void', hex: 0xa855f7, metal: 0.5 }
+];
+export const MOUNTS = ['🦖 Godzilla Spines', '🚀 Mecha Jet Wings', '🔫 Quad Doom Turrets', '⚡ Tesla Coils'];
+export function createBossLab(scene, sfx) {
+  const root = new THREE.Group(); root.visible = false; scene.add(root);
+  let johnny = null, armorIdx = 0, mountIdx = 0, animMode = 'idle', animTimer = 0;
+  const mountGroups = [], origMats = new Map(), fx = [];
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 2.2 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+  new GLTFLoader().load('./Johnny Unleashed.glb', (g) => {
+    johnny = g.scene; johnny.scale.setScalar(2.3); root.add(johnny);
+    const addM = (grp, geo, mat, x, y, z, rx = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); grp.add(m);
+    };
+    const g0 = new THREE.Group();
+    [[0, 1.92, 0.01, 0.13, 0.026, -0.22], [0, 1.92, -0.03, 0.15, 0.03, -0.4], [0, 1.89, -0.075, 0.14, 0.028, -0.58], [0, 1.84, -0.1, 0.12, 0.024, -0.78]].forEach(([x, y, z, l, r, rx]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 4), glowMat, x, y, z, rx));
+    [[0, 1.66, -0.19, 0.28, 0.038], [0, 1.5, -0.22, 0.36, 0.048], [0, 1.34, -0.22, 0.36, 0.048], [0, 1.19, -0.2, 0.26, 0.036], [-0.145, 0.045, -0.095, 0.14, 0.024], [0.145, 0.045, -0.095, 0.14, 0.024]].forEach(([x, y, z, l, r]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 3), glowMat, x, y, z, -1.05));
+    const g1 = new THREE.Group(); g1.visible = false;
+    [-1, 1].forEach((s) => {
+      addM(g1, new THREE.BoxGeometry(0.75, 0.28, 0.06), darkMat, s * 0.48, 1.55, -0.2, 0, -s * 0.35);
+      addM(g1, new THREE.BoxGeometry(0.82, 0.07, 0.08), glowMat, s * 0.5, 1.66, -0.2, 0, -s * 0.35);
+      addM(g1, new THREE.CylinderGeometry(0.06, 0.08, 0.32, 8), glowMat, s * 0.26, 1.28, -0.24);
+    });
+    const g2 = new THREE.Group(); g2.visible = false;
+    [[-0.28, 1.75], [0.28, 1.75], [-0.32, 1.42], [0.32, 1.42]].forEach(([x, y]) => {
+      addM(g2, new THREE.BoxGeometry(0.16, 0.16, 0.42), darkMat, x, y, -0.12);
+      addM(g2, new THREE.CylinderGeometry(0.05, 0.05, 0.48, 8), glowMat, x, y, -0.05, Math.PI / 2);
+    });
+    const g3 = new THREE.Group(); g3.visible = false;
+    [-0.22, 0.22].forEach((x) => {
+      addM(g3, new THREE.CylinderGeometry(0.04, 0.05, 0.75, 8), darkMat, x, 1.65, -0.2);
+      [1.45, 1.65, 1.85].forEach((y) => addM(g3, new THREE.TorusGeometry(0.11, 0.025, 6, 14), glowMat, x, y, -0.2, Math.PI / 2));
+    });
+    [g0, g1, g2, g3].forEach((m) => { johnny.add(m); mountGroups.push(m); });
+  });
+  function cycleArmor() {
+    if (!johnny) return '';
+    armorIdx = (armorIdx + 1) % ARMORS.length;
+    const a = ARMORS[armorIdx];
+    johnny.traverse((c) => {
+      if (!c.isMesh || mountGroups.some((g) => g.children.includes(c))) return;
+      if (!origMats.has(c)) origMats.set(c, c.material);
+      if (!a.hex) c.material = origMats.get(c);
+      else { const m = origMats.get(c).clone(); m.emissive.setHex(a.hex); m.emissiveIntensity = 0.55; m.metalness = a.metal; c.material = m; }
+    });
+    if (a.hex) { glowMat.color.setHex(a.hex); glowMat.emissive.setHex(a.hex); }
+    else { glowMat.color.setHex(0x00f0ff); glowMat.emissive.setHex(0x00f0ff); }
+    sfx.play('laser'); return a.name;
+  }
+  function cycleMount() {
+    mountIdx = (mountIdx + 1) % MOUNTS.length;
+    mountGroups.forEach((g, i) => g.visible = i === mountIdx);
+    sfx.play('rocket'); return MOUNTS[mountIdx];
+  }
+  function burst(cnt, y0, vz, sy, drop = false) {
+    const col = ARMORS[armorIdx].hex || 0x00f0ff;
+    for (let i = 0; i < cnt; i++) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(drop ? 0.55 : 0.22, 8, 8), new THREE.MeshBasicMaterial({ color: col }));
+      p.position.set(drop ? (Math.random() - 0.5) * 14 : (Math.random() - 0.5) * 0.5, drop ? 16 + Math.random() * 8 : y0, drop ? (Math.random() - 0.5) * 14 : 1.1);
+      p.userData = { vx: (Math.random() - 0.5) * 0.08, vy: drop ? -0.45 : (Math.random() - 0.5) * sy, vz: drop ? 0 : vz + Math.random() * 0.14, life: 44 };
+      root.add(p); fx.push(p);
+    }
+  }
+  function triggerUltimate(kind) {
+    if (kind === 'atomic') { sfx.play('atomic'); animMode = 'roar'; animTimer = 1.3; burst(34, 4.1, 0.32, 0.05); }
+    else if (kind === 'meteor') { sfx.play('rocket'); animMode = 'stomp'; animTimer = 1.1; burst(18, 18, 0, 0, true); }
+    else if (kind === 'stomp') { sfx.play('stomp'); animMode = 'stomp'; animTimer = 0.85; burst(28, 0.3, 0.24, 0.07); }
+    else if (kind === 'omega') { sfx.play('laser'); animMode = 'roar'; animTimer = 1.0; burst(30, 3.5, 0.52, 0.01); }
+  }
+  function update(dt, t) {
+    if (!root.visible) return;
+    if (johnny) {
+      if (animTimer > 0) { animTimer -= dt; johnny.position.y = animMode === 'stomp' ? Math.abs(Math.sin(animTimer * 10)) * 0.9 : 0; johnny.rotation.x = animMode === 'roar' ? -0.18 : 0; }
+      else { johnny.position.y = Math.sin(t * 2.6) * 0.06; johnny.rotation.x = 0; johnny.rotation.z = Math.sin(t * 1.8) * 0.03; }
+    }
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const p = fx[i]; p.position.x += p.userData.vx; p.position.y += p.userData.vy; p.position.z += p.userData.vz;
+      if (p.position.y < 0.2) p.position.y = 0.2;
+      if (--p.userData.life <= 0) { root.remove(p); fx.splice(i, 1); }
+    }
+  }
+  return { setVisible: (v) => root.visible = v, cycleArmor, cycleMount, triggerUltimate, update };
+}
