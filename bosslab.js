@@ -46,12 +46,6 @@ export function createBossLab(scene, sfx) {
     if (!johnny) return '';
     armorIdx = (armorIdx + 1) % ARMORS.length;
     const a = ARMORS[armorIdx];
-    johnny.traverse((c) => {
-      if (!c.isMesh || mountGroups.some((g) => g.children.includes(c))) return;
-      if (!origMats.has(c)) origMats.set(c, c.material);
-      if (!a.hex) c.material = origMats.get(c);
-      else { const m = origMats.get(c).clone(); m.emissive.setHex(a.hex); m.emissiveIntensity = 0.16; m.metalness = a.metal; c.material = m; }
-    });
     const col = a.hex || 0x00f0ff;
     glowMat.color.setHex(col); glowMat.emissive.setHex(col);
     sfx.play('laser'); return a.name;
