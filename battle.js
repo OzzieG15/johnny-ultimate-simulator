@@ -68,6 +68,7 @@ export function createBattleManager(scene, sfx, onState) {
     f.curAnim = mode;
   }
   function clearTeam(team = null) {
+    if (team === 'blue' && !state.running && state.mode === 'campaign') state.coins = state.waveStartCoins;
     for (let i = fighters.length - 1; i >= 0; i--) {
       if (!team || fighters[i].team === team) { scene.remove(fighters[i].mesh); fighters.splice(i, 1); }
     }
