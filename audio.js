@@ -16,8 +16,7 @@ class SoundFX {
     const gain = this.ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);    osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 20), now + dur);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    gain.gain.setValueAtTime(vol, now);    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
@@ -25,7 +24,19 @@ class SoundFX {
   }
   play(kind) {
     if (this.muted) return;
-    if (kind === 'atomic') {
+    if (kind === 'johnnyEntrance') {
+      this.tone(110, 28, 0.85, 'sine', 0.48);
+      setTimeout(() => {
+        this.tone(220, 440, 0.75, 'sawtooth', 0.22);
+        this.tone(330, 660, 0.75, 'triangle', 0.2);
+      }, 280);
+    } else if (kind === 'bossSpawn') {
+      this.tone(95, 36, 0.7, 'sawtooth', 0.32);
+    } else if (kind === 'victory') {
+      [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.02, 0.28, 'triangle', 0.22), i * 130));
+    } else if (kind === 'click') {
+      this.tone(620, 380, 0.06, 'sine', 0.14);
+    } else if (kind === 'atomic') {
       this.tone(90, 260, 0.5, 'sawtooth', 0.3);
       setTimeout(() => this.tone(240, 65, 0.9, 'sawtooth', 0.35), 400);
     } else if (kind === 'stomp') {
