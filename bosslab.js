@@ -50,7 +50,7 @@ export function createBossLab(scene, sfx) {
       if (!c.isMesh || mountGroups.some((g) => g.children.includes(c))) return;
       if (!origMats.has(c)) origMats.set(c, c.material);
       if (!a.hex) c.material = origMats.get(c);
-      else { const m = origMats.get(c).clone(); m.emissive.setHex(a.hex); m.emissiveIntensity = 0.55; m.metalness = a.metal; c.material = m; }
+      else { const m = origMats.get(c).clone(); m.emissive.setHex(a.hex); m.emissiveIntensity = 0.16; m.metalness = a.metal; c.material = m; }
     });
     const col = a.hex || 0x00f0ff;
     glowMat.color.setHex(col); glowMat.emissive.setHex(col);
