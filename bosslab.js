@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const ARMORS = [
-  { name: '🎨 Original Armor', hex: null, metal: 0.2 },
-  { name: '👑 Cyber Gold', hex: 0xfacc15, metal: 0.75 },
-  { name: '🌋 Molten Lava', hex: 0xff4500, metal: 0.35 },
-  { name: '🔮 Neon Void', hex: 0xa855f7, metal: 0.5 }
+  { name: '🎨 Original Tactical', hex: null, metal: 0.2 },
+  { name: '⚡ Electric Cyan Godzilla', hex: 0x00f0ff, metal: 0.35 },
+  { name: '🩷 Evolved Pink Godzilla', hex: 0xff1aff, metal: 0.35 },
+  { name: '🔥 Burning Magma Godzilla', hex: 0xff5500, metal: 0.35 },
+  { name: '🔮 Shin Purple Godzilla', hex: 0xa020ff, metal: 0.45 },
+  { name: '👑 Cyber Gold Armor', hex: 0xfacc15, metal: 0.75 },
+  { name: '🌋 Molten Lava Armor', hex: 0xff4500, metal: 0.45 }
 ];
 export const MOUNTS = ['🦖 Godzilla Spines', '🚀 Mecha Jet Wings', '🔫 Quad Doom Turrets', '⚡ Tesla Coils'];
 export function createBossLab(scene, sfx) {
   const root = new THREE.Group(); root.visible = false; scene.add(root);
   let johnny = null, armorIdx = 0, mountIdx = 0, animMode = 'idle', animTimer = 0;
   const mountGroups = [], origMats = new Map(), fx = [];
-  const glowMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 2.2 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 2.4 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
   new GLTFLoader().load('./Johnny Unleashed.glb', (g) => {
     johnny = g.scene; johnny.scale.setScalar(2.3); root.add(johnny);
@@ -49,8 +52,8 @@ export function createBossLab(scene, sfx) {
       if (!a.hex) c.material = origMats.get(c);
       else { const m = origMats.get(c).clone(); m.emissive.setHex(a.hex); m.emissiveIntensity = 0.55; m.metalness = a.metal; c.material = m; }
     });
-    if (a.hex) { glowMat.color.setHex(a.hex); glowMat.emissive.setHex(a.hex); }
-    else { glowMat.color.setHex(0x00f0ff); glowMat.emissive.setHex(0x00f0ff); }
+    const col = a.hex || 0x00f0ff;
+    glowMat.color.setHex(col); glowMat.emissive.setHex(col);
     sfx.play('laser'); return a.name;
   }
   function cycleMount() {
