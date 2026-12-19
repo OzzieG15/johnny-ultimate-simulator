@@ -4,7 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { sfx, TRACKS } from './audio.js?v=2';
 import { ARENAS, createArenaManager } from './arenas.js?v=4';
 import { UNITS, WAVES } from './units.js';
-import { createBattleManager } from './battle.js?v=2';
+import { WEAPONS } from './weapons.js';
+import { createBattleManager } from './battle.js?v=3';
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 180);
@@ -27,7 +28,7 @@ let appMode = 'campaign', spawnTeam = 'blue', blueCount = 0, johnny = null, gMod
 const topBar = document.createElement('div');
 topBar.style.cssText = 'position:fixed;top:66px;left:12px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:95%;z-index:20;';
 document.body.appendChild(topBar);
-const mkSel = (items, fn, w = '132px') => {
+const mkSel = (items, fn, w = '130px') => {
   const s = document.createElement('select');
   s.style.cssText = `padding:6px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #38bdf8;font-size:12px;max-width:${w}`;
   items.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.label || it.name; s.appendChild(o); });
@@ -39,8 +40,8 @@ const topBtn = (txt, bg, fn) => {
   b.style.cssText = `padding:6px 9px;border:none;border-radius:8px;background:${bg};color:#fff;font-weight:700;font-size:12px`;
   b.onclick = fn; topBar.appendChild(b); return b;
 };
-mkSel(ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); status.textContent = 'Arena: ' + a.name; });
-mkSel(TRACKS, (i) => sfx.setTrack(i), '120px');
+mkSel(ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); status.textContent = 'Arena: ' + a.name; }, '125px');
+mkSel(TRACKS, (i) => sfx.setTrack(i), '115px');
 const mBtn = topBtn('🎵 Music', '#0284c7', () => { mBtn.textContent = sfx.toggleMusic() ? '🎵 Music' : '🎵 Off'; });
 const muteBtn = topBtn('🔊 All', '#334155', () => {
   sfx.muted = !sfx.muted;
@@ -53,6 +54,7 @@ const modeBtn = topBtn('🏆 Campaign', '#7c3aed', () => {
   battle.state.mode = appMode === 'sandbox' ? 'sandbox' : 'campaign';
   teamBtn.style.display = appMode === 'sandbox' ? 'inline-block' : 'none';
   unitSel.style.display = appMode === 'lab' ? 'none' : 'inline-block';
+  wpnSel.style.display = appMode === 'lab' ? 'none' : 'inline-block';
   battleBar.style.display = appMode === 'lab' ? 'none' : 'flex';
   labBar.style.display = appMode === 'lab' ? 'flex' : 'none';
   if (johnny) johnny.visible = appMode === 'lab';
@@ -65,7 +67,8 @@ const teamBtn = topBtn('🔵 Blue', '#2563eb', () => {
   teamBtn.style.background = spawnTeam === 'blue' ? '#2563eb' : '#e11d48';
 });
 teamBtn.style.display = 'none';
-const unitSel = mkSel(UNITS.map((u) => ({ label: `${u.name} (${u.cost}🪙)` })), () => {}, '160px');
+const unitSel = mkSel(UNITS.map((u) => ({ label: `${u.name} (${u.cost}🪙)` })), () => {}, '145px');
+const wpnSel = mkSel(WEAPONS.map((w) => ({ label: w.cost ? `${w.name} (+${w.cost}🪙)` : w.name })), () => {}, '145px');
 function refreshUnitList() {
   unitSel.innerHTML = '';
   UNITS.forEach((u, i) => {
@@ -88,13 +91,14 @@ const battle = createBattleManager(scene, sfx, updateHud);
 refreshUnitList();
 async function deployAt(x, z) {
   if (battle.state.running || appMode === 'lab') return;
-  const u = UNITS[Number(unitSel.value) || 0];
+  const u = UNITS[Number(unitSel.value) || 0], w = WEAPONS[Number(wpnSel.value) || 0];
+  const totalCost = u.cost + w.cost;
   if (appMode === 'campaign') {
     if (z < 1) { status.textContent = 'Tap the closer (Blue) half of the arena to deploy!'; return; }
-    if (battle.state.coins < u.cost) { status.textContent = `Need ${u.cost}🪙! (Have ${battle.state.coins}🪙)`; sfx.play('hit'); return; }
-    battle.state.coins -= u.cost;
+    if (battle.state.coins < totalCost) { status.textContent = `Need ${totalCost}🪙! (Have ${battle.state.coins}🪙)`; sfx.play('hit'); return; }
+    battle.state.coins -= totalCost;
   }
-  await battle.spawn(u.id, appMode === 'campaign' ? 'blue' : spawnTeam, x, z);
+  await battle.spawn(u.id, appMode === 'campaign' ? 'blue' : spawnTeam, x, z, null, w.id);
   sfx.play('laser');
 }
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
