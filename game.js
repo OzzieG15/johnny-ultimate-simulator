@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { sfx, TRACKS } from './audio.js?v=2';
 import { ARENAS, createArenaManager } from './arenas.js?v=4';
-import { UNITS, WAVES } from './units.js';
+import { UNITS, WAVES } from './units.js?v=2';
 import { WEAPONS } from './weapons.js';
-import { createBattleManager } from './battle.js?v=3';
+import { createBattleManager } from './battle.js?v=4';
+import { createBossLab } from './bosslab.js';
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 180);
@@ -24,7 +24,10 @@ dirLight.position.set(10, 22, 14);
 dirLight.castShadow = true;
 scene.add(dirLight);
 const arenaMgr = createArenaManager(scene);
-let appMode = 'campaign', spawnTeam = 'blue', blueCount = 0, johnny = null, gMode = 0;
+const bossLab = createBossLab(scene, sfx);
+const dropZone = new THREE.Mesh(new THREE.RingGeometry(1.5, 36, 48, 1, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.DoubleSide }));
+dropZone.rotation.x = -Math.PI / 2; dropZone.position.y = 0.05; scene.add(dropZone);
+let appMode = 'campaign', spawnTeam = 'blue', blueCount = 0;
 const topBar = document.createElement('div');
 topBar.style.cssText = 'position:fixed;top:66px;left:12px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:95%;z-index:20;';
 document.body.appendChild(topBar);
@@ -50,15 +53,15 @@ const muteBtn = topBtn('🔊 All', '#334155', () => {
 });
 const modeBtn = topBtn('🏆 Campaign', '#7c3aed', () => {
   appMode = appMode === 'campaign' ? 'sandbox' : appMode === 'sandbox' ? 'lab' : 'campaign';
-  modeBtn.textContent = appMode === 'campaign' ? '🏆 Campaign' : appMode === 'sandbox' ? '🧪 Sandbox' : '🦖 Johnny Lab';
+  modeBtn.textContent = appMode === 'campaign' ? '🏆 Campaign' : appMode === 'sandbox' ? '🧪 Sandbox' : '🦖 Boss Lab';
   battle.state.mode = appMode === 'sandbox' ? 'sandbox' : 'campaign';
   teamBtn.style.display = appMode === 'sandbox' ? 'inline-block' : 'none';
   unitSel.style.display = appMode === 'lab' ? 'none' : 'inline-block';
   wpnSel.style.display = appMode === 'lab' ? 'none' : 'inline-block';
   battleBar.style.display = appMode === 'lab' ? 'none' : 'flex';
   labBar.style.display = appMode === 'lab' ? 'flex' : 'none';
-  if (johnny) johnny.visible = appMode === 'lab';
-  if (appMode === 'lab') { battle.clearTeam(); status.textContent = '🦖 Johnny Unleashed Boss Lab!'; }
+  bossLab.setVisible(appMode === 'lab');
+  if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; status.textContent = '🦖 Johnny Unleashed Boss Lab!'; }
   else { refreshUnitList(); battle.loadWave(battle.state.wave); }
 });
 const teamBtn = topBtn('🔵 Blue', '#2563eb', () => {
@@ -67,8 +70,8 @@ const teamBtn = topBtn('🔵 Blue', '#2563eb', () => {
   teamBtn.style.background = spawnTeam === 'blue' ? '#2563eb' : '#e11d48';
 });
 teamBtn.style.display = 'none';
-const unitSel = mkSel(UNITS.map((u) => ({ label: `${u.name} (${u.cost}🪙)` })), () => {}, '145px');
-const wpnSel = mkSel(WEAPONS.map((w) => ({ label: w.cost ? `${w.name} (+${w.cost}🪙)` : w.name })), () => {}, '145px');
+const unitSel = mkSel(UNITS.map((u) => ({ label: `${u.name} (${u.cost}🪙)` })), () => {}, '148px');
+const wpnSel = mkSel(WEAPONS.map((w) => ({ label: w.cost ? `${w.name} (+${w.cost}🪙)` : w.name })), () => {}, '142px');
 function refreshUnitList() {
   unitSel.innerHTML = '';
   UNITS.forEach((u, i) => {
@@ -83,9 +86,10 @@ function updateHud() {
   const s = battle.state, w = WAVES[s.wave - 1];
   const reds = battle.fighters.filter((f) => f.team === 'red').length;
   const blues = battle.fighters.filter((f) => f.team === 'blue').length;
+  dropZone.visible = !s.running && appMode === 'campaign';
   if (appMode === 'sandbox') status.textContent = `🧪 Tap floor to place | 🔵 ${blues} vs 🔴 ${reds} | Lab HP x${s.hpMult.toFixed(1)}`;
   else if (!s.running && reds === 0 && blues > 0) status.textContent = `🎉 VICTORY! Coins: ${s.coins}🪙 — Tap Next Wave!`;
-  else status.textContent = `🪙 ${s.coins} | ${w.title} | 🔵 ${blues} vs 🔴 ${reds} — Tap floor or Deploy!`;
+  else status.textContent = `🪙 ${s.coins} | ${w.title} | 🔵 ${blues} vs 🔴 ${reds} — Tap Blue Zone!`;
 }
 const battle = createBattleManager(scene, sfx, updateHud);
 refreshUnitList();
@@ -94,7 +98,7 @@ async function deployAt(x, z) {
   const u = UNITS[Number(unitSel.value) || 0], w = WEAPONS[Number(wpnSel.value) || 0];
   const totalCost = u.cost + w.cost;
   if (appMode === 'campaign') {
-    if (z < 1) { status.textContent = 'Tap the closer (Blue) half of the arena to deploy!'; return; }
+    if (z < 1) z = 10 + Math.random() * 8;
     if (battle.state.coins < totalCost) { status.textContent = `Need ${totalCost}🪙! (Have ${battle.state.coins}🪙)`; sfx.play('hit'); return; }
     battle.state.coins -= totalCost;
   }
@@ -126,7 +130,7 @@ mkBtn(battleBar, '➕ Deploy', '#0284c7', () => {
   const col = (blueCount % 6) - 2.5, row = Math.floor(blueCount / 6) % 4; blueCount++;
   deployAt(col * 2.7, (appMode === 'sandbox' && spawnTeam === 'red') ? -12 - row * 2.6 : 12 + row * 2.6);
 });
-mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap floor or Deploy at least 1 Blue unit!'; });
+mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Deploy 1 unit first!'; });
 mkBtn(battleBar, '⏭️ Next Wave', '#ea580c', async () => { blueCount = 0; await battle.loadWave(battle.state.wave); sfx.play('boss'); });
 mkBtn(battleBar, '❤️ +HP (60🪙)', '#4f46e5', () => {
   if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for HP Lab!'; return; }
@@ -137,17 +141,12 @@ mkBtn(battleBar, '🗡️ +DMG (60🪙)', '#9333ea', () => {
   if (appMode === 'campaign') battle.state.coins -= 60; battle.state.dmgMult += 0.2; sfx.play('laser'); updateHud();
 });
 mkBtn(battleBar, '🧹 Clear', '#475569', () => { blueCount = 0; battle.clearTeam(appMode === 'campaign' ? 'blue' : null); });
-new GLTFLoader().load('./Johnny Unleashed.glb', (g) => {
-  johnny = g.scene; johnny.scale.setScalar(2.4); johnny.visible = false; scene.add(johnny);
-});
-mkBtn(labBar, '⚡ Roar', '#0284c7', () => sfx.play('johnnyEntrance'));
-mkBtn(labBar, '🔥 Atomic', '#2563eb', () => sfx.play('atomic'));
-mkBtn(labBar, '💥 Stomp', '#7c3aed', () => sfx.play('stomp'));
-mkBtn(labBar, '🎨 Armor Tint', '#0ea5e9', () => {
-  const cols = [null, 0xfacc15, 0xf97316, 0xa855f7]; gMode = (gMode + 1) % cols.length;
-  if (johnny) johnny.traverse((c) => { if (c.isMesh) c.material.emissive?.setHex(cols[gMode] || 0x000000); });
-  sfx.play('laser');
-});
+mkBtn(labBar, '🎨 Armor', '#0ea5e9', () => status.textContent = bossLab.cycleArmor());
+mkBtn(labBar, '🎒 Back-Mount', '#8b5cf6', () => status.textContent = bossLab.cycleMount());
+mkBtn(labBar, '🔥 Atomic Breath', '#2563eb', () => bossLab.triggerUltimate('atomic'));
+mkBtn(labBar, '☄️ Meteor Strike', '#ea580c', () => bossLab.triggerUltimate('meteor'));
+mkBtn(labBar, '💥 Stomp', '#7c3aed', () => bossLab.triggerUltimate('stomp'));
+mkBtn(labBar, '⚡ Omega Beam', '#4f46e5', () => bossLab.triggerUltimate('omega'));
 battle.loadWave(1);
 const clock = new THREE.Clock();
 (function animate() {
@@ -155,6 +154,7 @@ const clock = new THREE.Clock();
   const dt = Math.min(clock.getDelta(), 0.05);
   arenaMgr.update(dt);
   battle.update(dt, camera);
+  bossLab.update(dt, clock.elapsedTime);
   controls.update();
   renderer.render(scene, camera);
 })();
