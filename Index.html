@@ -10,12 +10,17 @@
     #hud { position: fixed; top: 12px; left: 12px; z-index: 10; background: rgba(15,23,42,0.85); padding: 10px 14px; border-radius: 10px; border: 1px solid #38bdf8; }
     #status { font-size: 13px; color: #7dd3fc; margin-top: 4px; }
   </style>
-  <script type="importmap">
-    { "imports": {
-      "three": "https://unpkg.com",
-      "three/addons/": "https://unpkg.com"
-    } }
+  <script>
+    const base = ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.160.0'].join('/');
+    const im = document.createElement('script');
+    im.type = 'importmap';
+    im.textContent = JSON.stringify({ imports: {
+      'three': base + '/build/three.module.js',
+      'three/addons/': base + '/examples/jsm/'
+    }});
+    document.head.appendChild(im);
   </script>
+
 </head>
 <body>
   <div id="hud">
