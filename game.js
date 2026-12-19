@@ -28,49 +28,60 @@ const dropZone = new THREE.Mesh(new THREE.RingGeometry(1.5, 36, 48, 1, 0, Math.P
 dropZone.rotation.x = -Math.PI / 2; dropZone.position.y = 0.05; scene.add(dropZone);
 let appMode = 'campaign', spawnTeam = 'blue', blueCount = 0;
 const topBar = document.createElement('div');
-topBar.style.cssText = 'position:fixed;top:66px;left:12px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;width:95%;z-index:20;';
+topBar.style.cssText = 'position:fixed;top:64px;left:12px;right:12px;display:flex;align-items:center;gap:6px;z-index:20;';
 document.body.appendChild(topBar);
-const mkSel = (items, fn, w = '130px') => {
-  const s = document.createElement('select');
-  s.style.cssText = `padding:6px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #38bdf8;font-size:12px;max-width:${w}`;
-  items.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.label || it.name; s.appendChild(o); });
-  s.onchange = () => fn(Number(s.value));
-  topBar.appendChild(s); return s;
-};
-const topBtn = (txt, bg, fn) => {
+const mkBtn = (parent, txt, bg, fn, flex = '1') => {
   const b = document.createElement('button'); b.textContent = txt;
-  b.style.cssText = `padding:6px 9px;border:none;border-radius:8px;background:${bg};color:#fff;font-weight:700;font-size:12px`;
-  b.onclick = fn; topBar.appendChild(b); return b;
+  b.style.cssText = `flex:${flex};padding:9px 8px;border:none;border-radius:10px;background:${bg};color:#fff;font-weight:800;font-size:13px;cursor:pointer`;
+  b.onclick = fn; parent.appendChild(b); return b;
 };
-mkSel(ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); status.textContent = 'Arena: ' + a.name; }, '125px');
-mkSel(TRACKS, (i) => sfx.setTrack(i), '115px');
-const mBtn = topBtn('🎵 Music', '#0284c7', () => { mBtn.textContent = sfx.toggleMusic() ? '🎵 Music' : '🎵 Off'; });
-const muteBtn = topBtn('🔊 All', '#334155', () => {
-  sfx.muted = !sfx.muted;
-  if (sfx.muted) sfx.bgm.pause(); else if (!sfx.musicMuted) sfx.bgm.play().catch(() => {});
-  muteBtn.textContent = sfx.muted ? '🔇 Muted' : '🔊 All';
-});
-const modeBtn = topBtn('🏆 Campaign', '#7c3aed', () => {
+const modeBtn = mkBtn(topBar, '🏆 Campaign', '#7c3aed', () => {
   appMode = appMode === 'campaign' ? 'sandbox' : appMode === 'sandbox' ? 'lab' : 'campaign';
-  modeBtn.textContent = appMode === 'campaign' ? '🏆 Campaign' : appMode === 'sandbox' ? '🧪 Sandbox' : '🦖 Boss Lab';
+  modeBtn.textContent = appMode === 'campaign' ? '🏆 Campaign' : appMode === 'sandbox' ? '🧪 Sandbox' : '🦖 Johnny Lab';
   battle.state.mode = appMode === 'sandbox' ? 'sandbox' : 'campaign';
-  teamBtn.style.display = appMode === 'sandbox' ? 'inline-block' : 'none';
-  unitSel.style.display = appMode === 'lab' ? 'none' : 'inline-block';
-  wpnSel.style.display = appMode === 'lab' ? 'none' : 'inline-block';
+  teamBtn.style.display = appMode === 'sandbox' ? 'block' : 'none';
+  pickRow.style.display = appMode === 'lab' ? 'none' : 'flex';
   battleBar.style.display = appMode === 'lab' ? 'none' : 'flex';
   labBar.style.display = appMode === 'lab' ? 'flex' : 'none';
   bossLab.setVisible(appMode === 'lab');
-  if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; status.textContent = '🦖 Johnny Unleashed Boss Lab!'; }
+  if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; status.textContent = '🦖 Customize Johnny & Test Ultimates!'; }
   else { refreshUnitList(); battle.loadWave(battle.state.wave); }
 });
-const teamBtn = topBtn('🔵 Blue', '#2563eb', () => {
+const teamBtn = mkBtn(topBar, '🔵 Blue Team', '#2563eb', () => {
   spawnTeam = spawnTeam === 'blue' ? 'red' : 'blue';
-  teamBtn.textContent = spawnTeam === 'blue' ? '🔵 Blue' : '🔴 Red';
+  teamBtn.textContent = spawnTeam === 'blue' ? '🔵 Blue Team' : '🔴 Red Team';
   teamBtn.style.background = spawnTeam === 'blue' ? '#2563eb' : '#e11d48';
 });
 teamBtn.style.display = 'none';
-const unitSel = mkSel(UNITS.map((u) => ({ label: `${u.name} (${u.cost}🪙)` })), () => {}, '148px');
-const wpnSel = mkSel(WEAPONS.map((w) => ({ label: w.cost ? `${w.name} (+${w.cost}🪙)` : w.name })), () => {}, '142px');
+const gearBtn = mkBtn(topBar, '⚙️', '#334155', () => {
+  drawer.style.display = drawer.style.display === 'none' ? 'flex' : 'none';
+}, '0 0 42px');
+const drawer = document.createElement('div');
+drawer.style.cssText = 'position:fixed;top:108px;left:12px;right:12px;display:none;flex-wrap:wrap;gap:6px;background:rgba(15,23,42,0.94);padding:10px;border-radius:12px;border:1px solid #38bdf8;z-index:25;';
+document.body.appendChild(drawer);
+const mkSel = (parent, items, fn) => {
+  const s = document.createElement('select');
+  s.style.cssText = 'flex:1;min-width:130px;padding:8px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #38bdf8;font-size:13px;';
+  items.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.label || it.name; s.appendChild(o); });
+  s.onchange = () => fn(Number(s.value));
+  parent.appendChild(s); return s;
+};
+mkSel(drawer, ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); status.textContent = 'Arena: ' + a.name; });
+mkSel(drawer, TRACKS, (i) => sfx.setTrack(i));
+const mBtn = mkBtn(drawer, '🎵 Music On', '#0284c7', () => { mBtn.textContent = sfx.toggleMusic() ? '🎵 Music On' : '🎵 Music Off'; });
+const muteBtn = mkBtn(drawer, '🔊 Sound On', '#475569', () => {
+  sfx.muted = !sfx.muted;
+  if (sfx.muted) sfx.bgm.pause(); else if (!sfx.musicMuted) sfx.bgm.play().catch(() => {});
+  muteBtn.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound On';
+});
+const dock = document.createElement('div');
+dock.style.cssText = 'position:fixed;bottom:12px;left:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:20;';
+document.body.appendChild(dock);
+const pickRow = document.createElement('div');
+pickRow.style.cssText = 'display:flex;gap:6px;';
+dock.appendChild(pickRow);
+const unitSel = mkSel(pickRow, UNITS.map((u) => ({ label: `${u.name} (${u.cost}🪙)` })), () => {});
+const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `${w.name} (+${w.cost}🪙)` : w.name })), () => {});
 function refreshUnitList() {
   unitSel.innerHTML = '';
   UNITS.forEach((u, i) => {
@@ -86,9 +97,10 @@ function updateHud() {
   const reds = battle.fighters.filter((f) => f.team === 'red').length;
   const blues = battle.fighters.filter((f) => f.team === 'blue').length;
   dropZone.visible = !s.running && appMode === 'campaign';
-  if (appMode === 'sandbox') status.textContent = `🧪 Tap floor to place | 🔵 ${blues} vs 🔴 ${reds} | Lab HP x${s.hpMult.toFixed(1)}`;
-  else if (!s.running && reds === 0 && blues > 0) status.textContent = `🎉 VICTORY! Coins: ${s.coins}🪙 — Tap Next Wave!`;
-  else status.textContent = `🪙 ${s.coins} | ${w.title} | 🔵 ${blues} vs 🔴 ${reds} — Tap Blue Zone!`;
+  nextBtn.textContent = (!s.running && reds === 0 && blues > 0) ? '⏭️ Next Wave!' : '🔄 Reset';
+  if (appMode === 'sandbox') status.textContent = `🧪 Tap floor to place | 🔵 ${blues} vs 🔴 ${reds}`;
+  else if (!s.running && reds === 0 && blues > 0) status.textContent = `🎉 VICTORY! ${s.coins}🪙 — Tap Next Wave!`;
+  else status.textContent = `🪙 ${s.coins} | ${w.title} | 🔵 ${blues} vs 🔴 ${reds}`;
 }
 const battle = createBattleManager(scene, sfx, updateHud);
 refreshUnitList();
@@ -114,38 +126,34 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const hit = new THREE.Vector3();
   if (ray.ray.intersectPlane(plane, hit) && hit.length() < 37) deployAt(hit.x, hit.z);
 });
-const makeBar = () => {
-  const b = document.createElement('div');
-  b.style.cssText = 'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:96%;z-index:20;';
-  document.body.appendChild(b); return b;
-};
-const battleBar = makeBar(), labBar = makeBar(); labBar.style.display = 'none';
-const mkBtn = (parent, label, bg, fn) => {
-  const b = document.createElement('button'); b.textContent = label;
-  b.style.cssText = `padding:9px 11px;border:none;border-radius:10px;background:${bg};color:#fff;font-weight:700;font-size:12px;cursor:pointer`;
-  b.onclick = fn; parent.appendChild(b); return b;
-};
-mkBtn(battleBar, '➕ Deploy', '#0284c7', () => {
+const battleBar = document.createElement('div');
+battleBar.style.cssText = 'display:flex;gap:6px;';
+dock.appendChild(battleBar);
+mkBtn(battleBar, '➕ Place', '#0284c7', () => {
   const col = (blueCount % 6) - 2.5, row = Math.floor(blueCount / 6) % 4; blueCount++;
   deployAt(col * 2.7, (appMode === 'sandbox' && spawnTeam === 'red') ? -12 - row * 2.6 : 12 + row * 2.6);
 });
-mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Deploy 1 unit first!'; });
-mkBtn(battleBar, '⏭️ Next Wave', '#ea580c', async () => { blueCount = 0; await battle.loadWave(battle.state.wave); sfx.play('boss'); });
-mkBtn(battleBar, '❤️ +HP (60🪙)', '#4f46e5', () => {
-  if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for HP Lab!'; return; }
-  if (appMode === 'campaign') battle.state.coins -= 60; battle.state.hpMult += 0.2; sfx.play('laser'); updateHud();
+mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Place 1 unit first!'; }, '1.4');
+mkBtn(battleBar, '💪 +Power', '#9333ea', () => {
+  if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for +Power!'; return; }
+  if (appMode === 'campaign') battle.state.coins -= 60;
+  battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15; sfx.play('laser');
+  status.textContent = `💪 Army Powered Up! (HP/DMG x${battle.state.hpMult.toFixed(2)})`;
 });
-mkBtn(battleBar, '🗡️ +DMG (60🪙)', '#9333ea', () => {
-  if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for DMG Lab!'; return; }
-  if (appMode === 'campaign') battle.state.coins -= 60; battle.state.dmgMult += 0.2; sfx.play('laser'); updateHud();
+const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
+  blueCount = 0;
+  battle.clearTeam(appMode === 'campaign' ? 'blue' : null);
+  await battle.loadWave(battle.state.wave);
 });
-mkBtn(battleBar, '🧹 Clear', '#475569', () => { blueCount = 0; battle.clearTeam(appMode === 'campaign' ? 'blue' : null); });
-mkBtn(labBar, '🎨 Armor', '#0ea5e9', () => status.textContent = bossLab.cycleArmor());
+const labBar = document.createElement('div');
+labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;';
+dock.appendChild(labBar);
+mkBtn(labBar, '🎨 Godzilla Skin', '#0ea5e9', () => status.textContent = bossLab.cycleArmor());
 mkBtn(labBar, '🎒 Back-Mount', '#8b5cf6', () => status.textContent = bossLab.cycleMount());
-mkBtn(labBar, '🔥 Atomic Breath', '#2563eb', () => bossLab.triggerUltimate('atomic'));
-mkBtn(labBar, '☄️ Meteor Strike', '#ea580c', () => bossLab.triggerUltimate('meteor'));
+mkBtn(labBar, '🔥 Atomic', '#2563eb', () => bossLab.triggerUltimate('atomic'));
+mkBtn(labBar, '☄️ Meteor', '#ea580c', () => bossLab.triggerUltimate('meteor'));
 mkBtn(labBar, '💥 Stomp', '#7c3aed', () => bossLab.triggerUltimate('stomp'));
-mkBtn(labBar, '⚡ Omega Beam', '#4f46e5', () => bossLab.triggerUltimate('omega'));
+mkBtn(labBar, '⚡ Omega', '#4f46e5', () => bossLab.triggerUltimate('omega'));
 battle.loadWave(1);
 const clock = new THREE.Clock();
 (function animate() {
