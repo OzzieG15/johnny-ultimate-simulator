@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { sfx, TRACKS } from './audio.js?v=2';
-import { ARENAS, createArenaManager } from './arenas.js?v=4';
-import { UNITS, WAVES } from './units.js?v=2';
-import { WEAPONS } from './weapons.js';
-import { createBattleManager } from './battle.js?v=5';
-import { createBossLab } from './bosslab.js';
+const t = '?t=' + Date.now();
+const [{ sfx, TRACKS }, { ARENAS, createArenaManager }, { UNITS, WAVES }, { WEAPONS }, { createBattleManager }, { createBossLab }] = await Promise.all([
+  import('./audio.js' + t), import('./arenas.js' + t), import('./units.js' + t),
+  import('./weapons.js' + t), import('./battle.js' + t), import('./bosslab.js' + t)
+]);
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 180);
