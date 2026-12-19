@@ -119,6 +119,7 @@ const clock = new THREE.Clock();
 (function animate() {
   requestAnimationFrame(animate);
   const dt = clock.getDelta(), t = clock.elapsedTime;
+  arenaMgr.update(dt);
   if (johnny) {
     if (animTimer > 0) { animTimer -= dt; johnny.position.y = animMode === 'stomp' ? Math.abs(Math.sin(animTimer * 10)) * 0.9 : 0; johnny.rotation.x = animMode === 'roar' ? -0.18 : 0; }
     else { johnny.position.y = Math.sin(t * 2.6) * 0.06; johnny.rotation.x = 0; johnny.rotation.z = Math.sin(t * 1.8) * 0.03; }
