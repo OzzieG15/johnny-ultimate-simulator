@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { UNITS, WAVES } from './units.js';
+import { UNITS, WAVES } from './units.js?v=2';
 import { attachWeapon, createProjectileSystem } from './weapons.js';
 export function createBattleManager(scene, sfx, onState) {
   const loader = new GLTFLoader();
   const cache = new Map();
   const fighters = [];
   const projectiles = createProjectileSystem(scene);
-  const state = { mode: 'campaign', wave: 1, coins: 300, waveStartCoins: 300, running: false, unlockedJohnny: false, hpMult: 1.25, dmgMult: 1.15 };
+  const state = { mode: 'campaign', wave: 1, coins: 180, waveStartCoins: 180, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0 };
   function loadModel(file) {
     if (!cache.has(file)) {
       cache.set(file, new Promise((res) => {
@@ -58,7 +58,7 @@ export function createBattleManager(scene, sfx, onState) {
     const multDmg = team === 'blue' ? state.dmgMult : 1;
     const maxHp = Math.round((def.hp + wpn.hpBonus) * multHp * (customScale ? 2.5 : 1));
     const dmg = Math.round((def.dmg + wpn.dmgBonus) * multDmg);
-    fighters.push({ id: def.id, name: def.name, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd, sc, cd: 0, boss: !!def.boss, range: wpn.range, wColor: wpn.color });
+    fighters.push({ id: def.id, name: def.name, role: def.role || 'fighter', team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd, sc, cd: 0, boss: !!def.boss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color });
     onState(state, fighters);
   }
   function setAnim(f, mode) {
@@ -111,18 +111,20 @@ export function createBattleManager(scene, sfx, onState) {
       let target = null, best = Infinity;
       for (const o of fighters) {
         if (o.team !== f.team && o.hp > 0) {
-          const d = f.mesh.position.distanceTo(o.mesh.position);
+          let d = f.mesh.position.distanceTo(o.mesh.position);
+          if (f.role === 'fast' && o.role === 'ranged') d *= 0.65;
           if (d < best) { best = d; target = o; }
         }
       }
       if (!target) continue;
+      const dist = f.mesh.position.distanceTo(target.mesh.position);
       const dx = target.mesh.position.x - f.mesh.position.x, dz = target.mesh.position.z - f.mesh.position.z;
       f.mesh.rotation.y = Math.atan2(dx, dz);
       const reach = Math.max(1.4 + (f.sc + target.sc) * 0.45, f.range || 0);
-      if (best > reach) {
+      if (dist > reach) {
         setAnim(f, 'run');
-        f.mesh.position.x += (dx / best) * f.spd * dt;
-        f.mesh.position.z += (dz / best) * f.spd * dt;
+        f.mesh.position.x += (dx / dist) * f.spd * dt;
+        f.mesh.position.z += (dz / dist) * f.spd * dt;
         f.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.014 + f.sc * 5)) * 0.22;
       } else {
         f.mesh.position.y = 0;
