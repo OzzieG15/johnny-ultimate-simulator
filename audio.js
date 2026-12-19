@@ -1,13 +1,13 @@
 export const TRACKS = [
   { file: 'Bgm1.mp3', name: '🎸 Metal Titan Clash' },
   { file: 'Bgm2.mp3', name: '🥁 War Drums of the Colosseum' },
-  { file: 'Bgm3.mp3', name: '🌋 Colossal Boss March' },
+  { file: 'Bgm3.mp3', name: '👑 Colossal Boss March' },
   { file: 'Bgm4.mp3', name: '🏟️ Stadium Titan Brawl' },
-  { file: 'Bgm5.mp3', name: '👑 Heroic Empire Finale' },
+  { file: 'Bgm5.mp3', name: '🏆 Heroic Empire Finale' },
   { file: 'Bgm6.mp3', name: '⚡ Cyber Overload' },
-  { file: 'Bgm7.mp3', name: '🚀 Neon Galactic Pursuit' },
+  { file: 'Bgm7.mp3', name: '🌌 Neon Galactic Pursuit' },
   { file: 'Bgm8.mp3', name: '🔥 Final Boss Apocalypse' },
-  { file: 'Bgm9.mp3', name: '⚡ Hyper Guitar Overdrive' }
+  { file: 'Bgm9.mp3', name: '🚀 Hyper Guitar Overdrive' }
 ];
 const DIRECT = {
   johnnyEntrance: './Johnny Entrance.mp3',
@@ -16,7 +16,7 @@ const DIRECT = {
 };
 const SLICES = {
   victory: [0.0, 4.0],
-  hit: [4.2, 1.4],
+  hit: [5.0, 0.45],
   laser: [7.4, 2.2],
   boss: [23.0, 3.2],
   rocket: [43.0, 3.0]
@@ -88,3 +88,8 @@ class SoundFX {
   }
 }
 export const sfx = new SoundFX();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) sfx.bgm.pause();
+  else if (!sfx.muted && !sfx.musicMuted && sfx.bgm.src) sfx.bgm.play().catch(() => {});
+});
+window.addEventListener('pagehide', () => sfx.bgm.pause());
