@@ -1,90 +1,109 @@
 import * as THREE from 'three';
 export const ARENAS = [
-  { name: '🏟️ Cyber Colosseum', sky: 0x162447, fog: 0x162447, floor: '#28385e', fleck: '#38bdf8', ring: 0x00f0ff, accent: 0x0ea5e9, prop: 'cyber' },
-  { name: '🌋 Volcanic Caldera', sky: 0x3b120b, fog: 0x4a180d, floor: '#3d2622', fleck: '#f97316', ring: 0xf97316, accent: 0xea580c, prop: 'lava' },
-  { name: '🌴 Prehistoric Jungle', sky: 0x1f4e3d, fog: 0x2b6146, floor: '#3b6e35', fleck: '#86efac', ring: 0x4ade80, accent: 0x16a34a, prop: 'jungle' },
-  { name: '❄️ Frozen Tundra', sky: 0x2c5282, fog: 0x4299e1, floor: '#dbeafe', fleck: '#93c5fd', ring: 0x38bdf8, accent: 0x7dd3fc, prop: 'ice' },
-  { name: '👽 Alien Wasteland', sky: 0x2a1448, fog: 0x3b1c6e, floor: '#3c2561', fleck: '#d8b4fe', ring: 0xc084fc, accent: 0xa855f7, prop: 'alien' },
-  { name: '🏜️ Desert Canyon', sky: 0x9a3412, fog: 0xb45309, floor: '#d97706', fleck: '#fde68a', ring: 0xfbbf24, accent: 0xb45309, prop: 'desert' },
-  { name: '👻 Haunted Graveyard', sky: 0x182032, fog: 0x1f2937, floor: '#374151', fleck: '#6ee7b7', ring: 0x34d399, accent: 0x06b6d4, prop: 'spooky' },
-  { name: '☁️ Sky Fortress', sky: 0x0ea5e9, fog: 0x7dd3fc, floor: '#e2e8f0', fleck: '#fef08a', ring: 0xfacc15, accent: 0xfafafc, prop: 'sky' }
+  { name: '🏟️ Cyber Colosseum', skyTop: 0x090d16, skyBot: 0x0284c7, fog: 0x0f172a, floor: '#1e293b', vein: '#38bdf8', ring: 0x00f0ff, accent: 0x0ea5e9, prop: 'cyber' },
+  { name: '🌋 Volcanic Caldera', skyTop: 0x1a0502, skyBot: 0xea580c, fog: 0x451206, floor: '#291d1b', vein: '#ff6a00', ring: 0xff5500, accent: 0x443330, prop: 'lava' },
+  { name: '🌴 Prehistoric Jungle', skyTop: 0x0d281e, skyBot: 0x4ade80, fog: 0x1e4634, floor: '#2f522b', vein: '#86efac', ring: 0x4ade80, accent: 0x16a34a, prop: 'jungle' },
+  { name: '❄️ Frozen Tundra', skyTop: 0x172554, skyBot: 0x7dd3fc, fog: 0x2c5282, floor: '#cbd5e1', vein: '#38bdf8', ring: 0x7dd3fc, accent: 0x93c5fd, prop: 'ice' },
+  { name: '👽 Alien Wasteland', skyTop: 0x17082b, skyBot: 0xc084fc, fog: 0x2e1065, floor: '#2d1b4e', vein: '#e879f9', ring: 0xd946ef, accent: 0x7e22ce, prop: 'alien' },
+  { name: '🏜️ Desert Canyon', skyTop: 0x431407, skyBot: 0xfbbf24, fog: 0x9a3412, floor: '#b45309', vein: '#fde047', ring: 0xfacc15, accent: 0x92400e, prop: 'desert' },
+  { name: '👻 Haunted Graveyard', skyTop: 0x090d16, skyBot: 0x10b981, fog: 0x111827, floor: '#1f2937', vein: '#34d399', ring: 0x10b981, accent: 0x374151, prop: 'spooky' },
+  { name: '☁️ Sky Fortress', skyTop: 0x0369a1, skyBot: 0xfef08a, fog: 0x38bdf8, floor: '#e2e8f0', vein: '#facc15', ring: 0xfef08a, accent: 0xf8fafc, prop: 'sky' }
 ];
-function makeFloorTex(baseHex, fleckHex) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
+function makeTextures(baseHex, veinHex) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = baseHex; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = fleckHex;
-  for (let i = 0; i < 420; i++) {
-    g.globalAlpha = 0.14 + (i % 4) * 0.05;
-    g.fillRect((i * 73) % 256, (i * 139) % 256, 3 + (i % 3), 3 + (i % 4));
+  g.fillStyle = baseHex; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 650; i++) {
+    g.fillStyle = i % 2 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.06)';
+    g.fillRect((i * 97) % 512, (i * 151) % 512, 6 + (i % 10), 6 + (i % 8));
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(16, 16);
-  return tex;
+  const e = document.createElement('canvas'); e.width = e.height = 512;
+  const eg = e.getContext('2d');
+  eg.strokeStyle = veinHex; eg.shadowColor = veinHex; eg.shadowBlur = 10;
+  for (let i = 0; i < 26; i++) {
+    let x = (i * 83) % 512, y = (i * 137) % 512;
+    eg.lineWidth = 2 + (i % 3); eg.beginPath(); eg.moveTo(x, y);
+    for (let s = 0; s < 5; s++) {
+      x += Math.cos(i * 1.7 + s * 1.3) * 48; y += Math.sin(i * 2.1 + s * 1.1) * 48;
+      eg.lineTo(x, y);
+    }
+    eg.stroke();
+  }
+  const map = new THREE.CanvasTexture(c), emap = new THREE.CanvasTexture(e);
+  [map, emap].forEach((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); });
+  return { map, emap };
 }
 export function createArenaManager(scene) {
   const group = new THREE.Group(); scene.add(group);
-  const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.08 });
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(42, 64), floorMat);
+  const skyCanvas = document.createElement('canvas'); skyCanvas.width = 4; skyCanvas.height = 128;
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(125, 24, 16), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false }));
+  group.add(skyDome);
+  const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0.1, emissive: 0xffffff, emissiveIntensity: 1.3 });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), floorMat);
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; group.add(floor);
-  const mkRing = (r1, r2) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 64), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
-    m.rotation.x = -Math.PI / 2; m.position.y = 0.03; group.add(m); return m;
-  };
-  const outerRing = mkRing(41.2, 42.0), midRing = mkRing(20.0, 20.3);
+  const moatMat = new THREE.MeshBasicMaterial({ color: 0xff5500, side: THREE.DoubleSide });
+  const moat = new THREE.Mesh(new THREE.RingGeometry(39.8, 43.5, 64), moatMat);
+  moat.rotation.x = -Math.PI / 2; moat.position.y = 0.02; group.add(moat);
+  const midRing = new THREE.Mesh(new THREE.RingGeometry(19.6, 20.1, 64), new THREE.MeshBasicMaterial({ color: 0xff5500, side: THREE.DoubleSide }));
+  midRing.rotation.x = -Math.PI / 2; midRing.position.y = 0.03; group.add(midRing);
   const props = new THREE.Group(); group.add(props);
-  function addBox(w, h, d, x, y, z, mat, ry = 0) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; props.add(m);
+  const emberGeo = new THREE.BufferGeometry();
+  const emberPos = new Float32Array(90 * 3);
+  for (let i = 0; i < 90; i++) {
+    emberPos[i * 3] = (Math.random() - 0.5) * 76;
+    emberPos[i * 3 + 1] = Math.random() * 18;
+    emberPos[i * 3 + 2] = (Math.random() - 0.5) * 76;
   }
-  function buildProps(type, accentHex, ringHex) {
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+  const emberMat = new THREE.PointsMaterial({ color: 0xff6a00, size: 0.45 });
+  group.add(new THREE.Points(emberGeo, emberMat));
+  function addMesh(geo, mat, x, y, z, rx = 0, ry = 0) {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0);
+    m.castShadow = true; m.receiveShadow = true; props.add(m); return m;
+  }
+  function buildProps(a) {
     while (props.children.length) props.remove(props.children[0]);
-    const mat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.65 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-    const glowMat = new THREE.MeshStandardMaterial({ color: ringHex, emissive: ringHex, emissiveIntensity: 1.5 });
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * Math.PI * 2 + 0.2, dist = 28 + (i % 3) * 4;
-      const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
-      if (type === 'cyber' || type === 'sky') {
-        const baseM = type === 'cyber' ? darkMat : mat;
-        addBox(2.2, 1.2, 2.2, x, 0.6, z, baseM);
-        addBox(1.4, 3.6, 1.4, x, 2.6, z, baseM);
-        addBox(1.6, 0.35, 1.6, x, 3.8, z, glowMat);
-        addBox(0.7, 0.7, 0.7, x, 5.1, z, glowMat, 0.8);
-      } else if (type === 'jungle') {
-        addBox(0.7, 2.8, 0.7, x, 1.4, z, new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
-        addBox(2.8, 1.2, 2.8, x, 3.0, z, mat, 0.4);
-        addBox(1.9, 1.1, 1.9, x, 4.0, z, mat, 0.9);
-        addBox(1.2, 0.8, 1.2, x + 1.5, 0.4, z + 0.6, darkMat, 0.3);
-      } else if (type === 'lava' || type === 'alien') {
-        addBox(2.4, 1.1, 2.2, x, 0.55, z, darkMat, 0.5);
-        addBox(1.3, 2.0, 1.3, x - 0.2, 1.5, z + 0.1, darkMat, 1.1);
-        addBox(0.35, 2.4, 0.35, x + 0.4, 1.6, z - 0.3, glowMat, 0.3);
-        addBox(0.6, 0.6, 0.6, x - 0.6, 0.8, z + 0.6, glowMat, 0.7);
-      } else if (type === 'ice') {
-        for (let k = 0; k < 3; k++) addBox(0.7 - k * 0.15, 3.8 - k * 0.9, 0.7 - k * 0.15, x + k * 0.65, 1.5 - k * 0.3, z - k * 0.4, glowMat, k * 0.6);
-      } else if (type === 'spooky') {
-        addBox(1.4, 2.4, 0.35, x, 1.2, z, mat, -ang);
-        addBox(0.9, 0.5, 0.35, x, 2.5, z, mat, -ang);
-        addBox(0.45, 0.45, 0.45, x + 1.1, 0.35, z + 0.6, glowMat);
+    const rockMat = new THREE.MeshStandardMaterial({ color: a.accent, roughness: 0.78, flatShading: true });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, flatShading: true });
+    const glowMat = new THREE.MeshBasicMaterial({ color: a.ring });
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2 + (i % 3) * 0.05;
+      const h = 8 + (i % 4) * 3.8, r = 4.2 + (i % 3) * 1.4;
+      const x = Math.cos(ang) * 44.5, z = Math.sin(ang) * 44.5;
+      addMesh(new THREE.ConeGeometry(r, h, 6), a.prop === 'cyber' ? darkMat : rockMat, x, h * 0.48, z, 0, i);
+      if (i % 2 === 0) addMesh(new THREE.BoxGeometry(0.65, h * 0.85, 0.65), glowMat, Math.cos(ang) * 42.3, h * 0.42, Math.sin(ang) * 42.3, 0, -ang);
+    }
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * Math.PI * 2 + 0.18, dist = 16 + (i % 4) * 5.2;
+      const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist, s = 0.8 + (i % 3) * 0.55;
+      if (i % 4 === 0) {
+        addMesh(new THREE.ConeGeometry(1.9 * s, 2.5 * s, 7), rockMat, x, 1.2 * s, z, 0, i);
+        addMesh(new THREE.CylinderGeometry(0.55 * s, 0.65 * s, 0.3, 7), glowMat, x, 2.45 * s, z);
       } else {
-        addBox(3.0, 1.2, 2.6, x, 0.6, z, mat, 0.2);
-        addBox(2.1, 1.3, 1.8, x + 0.2, 1.8, z - 0.1, mat, 0.7);
-        addBox(1.2, 1.1, 1.1, x - 0.2, 2.9, z + 0.1, mat, 1.2);
+        addMesh(new THREE.DodecahedronGeometry(1.15 * s, 0), rockMat, x, 0.75 * s, z, i * 0.5, i * 0.9);
       }
     }
   }
   function setArena(idx) {
     const a = ARENAS[idx] || ARENAS[0];
-    scene.background = new THREE.Color(a.sky);
-    scene.fog = new THREE.Fog(a.fog, 42, 115);
-    floorMat.map = makeFloorTex(a.floor, a.fleck);
-    floorMat.needsUpdate = true;
-    outerRing.material.color.setHex(a.ring); midRing.material.color.setHex(a.ring);
-    buildProps(a.prop, a.accent, a.ring);
+    const sg = skyCanvas.getContext('2d');
+    const grad = sg.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, '#' + a.skyTop.toString(16).padStart(6, '0'));
+    grad.addColorStop(0.55, '#' + a.skyBot.toString(16).padStart(6, '0'));
+    grad.addColorStop(1, '#' + a.fog.toString(16).padStart(6, '0'));
+    sg.fillStyle = grad; sg.fillRect(0, 0, 4, 128); skyTex.needsUpdate = true;
+    scene.fog = new THREE.Fog(a.fog, 42, 120);
+    const { map, emap } = makeTextures(a.floor, a.vein);
+    floorMat.map = map; floorMat.emissiveMap = emap; floorMat.needsUpdate = true;
+    moatMat.color.setHex(a.ring); midRing.material.color.setHex(a.ring); emberMat.color.setHex(a.ring);
+    buildProps(a);
     return a;
   }
+  function update(dt) {
+    const pos = emberGeo.attributes.position.array;
+    for (let i = 1; i < pos.length; i += 3) { pos[i] += dt * 1.8; if (pos[i] > 18) pos[i] = 0.4; }  emberGeo.attributes.position.needsUpdate = true;
+  }
   setArena(0);
-  return { setArena };
+  return { setArena, update };
 }
