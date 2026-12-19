@@ -4,7 +4,7 @@ import { sfx, TRACKS } from './audio.js?v=2';
 import { ARENAS, createArenaManager } from './arenas.js?v=4';
 import { UNITS, WAVES } from './units.js?v=2';
 import { WEAPONS } from './weapons.js';
-import { createBattleManager } from './battle.js?v=4';
+import { createBattleManager } from './battle.js?v=5';
 import { createBossLab } from './bosslab.js';
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
