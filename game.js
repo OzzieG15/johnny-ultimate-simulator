@@ -101,10 +101,10 @@ new GLTFLoader().load('./Johnny Unleashed.glb', (gltf) => {
     const m = new THREE.Mesh(geo, glowMat); m.position.set(...pos); m.rotation.set(...rot); m.visible = false;
     johnny.add(m); gParts.push(m);
   };
-    addPart(new THREE.BoxGeometry(0.14, 0.03, 0.03), [0, 1.88, 0.11]);
+    addPart(new THREE.BoxGeometry(0.11, 0.025, 0.025), [0, 1.87, 0.105]);
   addPart(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), [0, 1.5, 0.16], [Math.PI / 2, 0, 0]);
   [[-0.12, 0.68, 0.03], [0.12, 0.68, 0.03]].forEach((p) => addPart(new THREE.BoxGeometry(0.035, 0.025, 0.02), p));
-      [[0, 1.94, 0.01, 0.12, 0.025, -0.25], [0, 1.94, -0.04, 0.14, 0.028, -0.4], [0, 1.91, -0.08, 0.13, 0.025, -0.55], [0, 1.87, -0.11, 0.11, 0.022, -0.7]].forEach(([x, y, z, len, r, rx]) => {
+  [[0, 1.925, 0.015, 0.13, 0.026, -0.22], [0, 1.92, -0.03, 0.15, 0.03, -0.4], [0, 1.89, -0.075, 0.14, 0.028, -0.58], [0, 1.845, -0.105, 0.12, 0.024, -0.78]].forEach(([x, y, z, len, r, rx]) => {
     addPart(new THREE.CylinderGeometry(0, r, len, 4), [x, y, z], [rx, 0, 0]);
   });
     [[0, 1.66, -0.19, 0.28, 0.038], [0, 1.5, -0.22, 0.36, 0.048], [0, 1.34, -0.22, 0.36, 0.048], [0, 1.19, -0.2, 0.26, 0.036], [-0.145, 0.045, -0.095, 0.14, 0.024], [0.145, 0.045, -0.095, 0.14, 0.024]].forEach(([x, y, z, len, r]) => {
