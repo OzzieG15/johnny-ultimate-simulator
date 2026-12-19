@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { sfx, TRACKS } from './audio.js';
-import { ARENAS, createArenaManager } from './arenas.js';
+import { ARENAS, createArenaManager } from './arenas.js?v=3';
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 160);
