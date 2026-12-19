@@ -7,26 +7,22 @@ const [{ sfx, TRACKS }, { ARENAS, createArenaManager }, { UNITS, WAVES }, { WEAP
 ]);
 const status = document.getElementById('status');
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 180);
-camera.position.set(0, 18, 26);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
+camera.position.set(0, 22, 30);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1.5, 0);
-controls.enableDamping = true;
-controls.minDistance = 8;
-controls.maxDistance = 40;
-controls.maxPolarAngle = Math.PI * 0.45;
+controls.target.set(0, 1.5, 0); controls.enableDamping = true;
+controls.minDistance = 8; controls.maxDistance = 42; controls.maxPolarAngle = Math.PI * 0.45;
+let manualCamTimer = 0;
+controls.addEventListener('start', () => { manualCamTimer = 4.0; });
 scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
 const dirLight = new THREE.DirectionalLight(0xffffff, 2.8);
-dirLight.position.set(10, 22, 14);
-dirLight.castShadow = true;
-scene.add(dirLight);
-const arenaMgr = createArenaManager(scene);
-const bossLab = createBossLab(scene, sfx);
+dirLight.position.set(10, 22, 14); dirLight.castShadow = true; scene.add(dirLight);
+const arenaMgr = createArenaManager(scene), bossLab = createBossLab(scene, sfx);
 const dropZone = new THREE.Mesh(new THREE.RingGeometry(1.5, 36, 48, 1, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.DoubleSide }));
 dropZone.rotation.x = -Math.PI / 2; dropZone.position.y = 0.05; scene.add(dropZone);
 let appMode = 'campaign', spawnTeam = 'blue', blueCount = 0;
@@ -158,10 +154,20 @@ mkBtn(labBar, '☄️ Meteor', '#ea580c', () => bossLab.triggerUltimate('meteor'
 mkBtn(labBar, '💥 Stomp', '#7c3aed', () => bossLab.triggerUltimate('stomp'));
 mkBtn(labBar, '⚡ Omega', '#4f46e5', () => bossLab.triggerUltimate('omega'));
 battle.loadWave(1);
-const clock = new THREE.Clock();
+const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new THREE.Vector3();
 (function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (manualCamTimer > 0) manualCamTimer -= dt;
+  else if (battle.state.running && battle.fighters.length && appMode !== 'lab') {
+    let cx = 0, cz = 0, wSum = 0, maxR = 8;
+    for (const f of battle.fighters) { const w = f.isJohnny ? 3 : 1; cx += f.mesh.position.x * w; cz += f.mesh.position.z * w; wSum += w; }
+    cx /= wSum; cz /= wSum;
+    for (const f of battle.fighters) maxR = Math.max(maxR, Math.hypot(f.mesh.position.x - cx, f.mesh.position.z - cz));
+    const dist = Math.min(40, Math.max(18, maxR * 1.35));
+    camGoal.set(cx, 1.5, cz); posGoal.set(cx, dist * 0.72, cz + dist * 0.85);
+    controls.target.lerp(camGoal, dt * 2.5); camera.position.lerp(posGoal, dt * 2.0);
+  }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime);
   controls.update(); renderer.render(scene, camera);
 })();
