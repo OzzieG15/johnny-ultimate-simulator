@@ -127,6 +127,7 @@ const battleBar = document.createElement('div'); battleBar.style.cssText = 'disp
 mkBtn(battleBar, '➕ Place', '#0284c7', () => { const col = (blueCount % 6) - 2.5, row = Math.floor(blueCount / 6) % 4; blueCount++; deployAt(col * 2.7, (appMode === 'sandbox' && spawnTeam === 'red') ? -12 - row * 2.6 : 12 + row * 2.6); });
 mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Place 1 unit first!'; else { spinLeft = 0; manualCamTimer = 0; arenaSel.style.display = 'none'; shake(0.08, 0.2); } }, '1.4');
 mkBtn(battleBar, '💪 +Power (60🪙)', '#9333ea', () => {
+  if (appMode === 'survival') { for (const f of battle.fighters) if (f.team === 'blue') { f.maxHp = Math.round(f.maxHp * 1.2); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.2); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; } sfx.play('laser'); status.textContent = '💪 Johnny Healed & Powered Up!'; return; }
   if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for +Power!'; return; }
   if (appMode === 'campaign') battle.state.coins -= 60;
   battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15; saveGame(battle.state); updateHud(); sfx.play('laser');
@@ -157,13 +158,13 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     camGoal.set(p.x, 1.2 + spinUnit.sc * 0.4, p.z); posGoal.set(p.x + Math.sin(spinAngle) * r, 2.6 + spinUnit.sc * 0.8, p.z + Math.cos(spinAngle) * r);
     controls.target.lerp(camGoal, dt * 6); camera.position.lerp(posGoal, dt * 5);
   } else if (battle.state.running && battle.fighters.length && appMode !== 'lab') {
-    let cx = 0, cz = 0, wSum = 0, maxR = 8;
-    for (const f of battle.fighters) { const w = f.isJohnny ? 3 : 1; cx += f.mesh.position.x * w; cz += f.mesh.position.z * w; wSum += w; if (f.isJohnny && f.atkCount % 2 === 0 && f.lunge > 0.85) shake(0.08, 0.16); }
-    cx /= wSum; cz /= wSum;
-    for (const f of battle.fighters) maxR = Math.max(maxR, Math.hypot(f.mesh.position.x - cx, f.mesh.position.z - cz));
-    const dist = Math.min(40, Math.max(18, maxR * 1.35));
-    camGoal.set(cx, 1.5, cz); posGoal.set(cx, dist * 0.72, cz + dist * 0.85);
-    controls.target.lerp(camGoal, dt * 2.5); camera.position.lerp(posGoal, dt * 2.0);
+    const blues = battle.fighters.filter((f) => f.team === 'blue');
+    const focus = blues.length ? blues : battle.fighters;
+    let bx = 0, bz = 0, wSum = 0;
+    for (const f of focus) { const w = f.isJohnny ? 3 : 1; bx += f.mesh.position.x * w; bz += f.mesh.position.z * w; wSum += w; if (f.isJohnny && f.atkCount % 2 === 0 && f.lunge > 0.85) shake(0.08, 0.16); }
+    bx = Math.max(-14, Math.min(14, bx / wSum)); bz = Math.max(-16, Math.min(20, bz / wSum));
+    camGoal.set(bx * 0.7, 1.4, bz - 5.5); posGoal.set(bx * 0.85, 13.5, bz + 14.5);
+    controls.target.lerp(camGoal, dt * 2.5); camera.position.lerp(posGoal, dt * 2.2);
   }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
   if (shakeTime > 0) { shakeTime -= dt; camera.position.x += (Math.random() - 0.5) * shakeMag; camera.position.y += (Math.random() - 0.5) * shakeMag; }
