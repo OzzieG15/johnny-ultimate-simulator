@@ -12,7 +12,7 @@ export function createBattleManager(scene, sfx, onState) {
       cache.set(file, new Promise((res) => {
         loader.load('./' + file, (g) => {
           const box = new THREE.Box3().setFromObject(g.scene);
-          const rawH = Math.max(0.8, Math.min(20, box.getSize(new THREE.Vector3()).y || 2));
+          const rawH = Math.max(1.0, Math.min(12, box.getSize(new THREE.Vector3()).y || 2));
           res({ scene: g.scene, clips: g.animations || [], rawH });
         }, undefined, () => {
           const fb = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
@@ -114,9 +114,11 @@ export function createBattleManager(scene, sfx, onState) {
   async function spawn(unitId, team, x, z, customSize = null, weaponId = 'none', enemyMult = 1.0) {
     const def = UNITS.find((u) => u.id === unitId) || UNITS[0];
     const { mesh, clips, rawH } = await loadModel(def.file);
-    const targetH = customSize || def.size || 1.4;
+    const isBoss = !!def.boss || def.id.includes('dragon');
+    const targetH = (customSize || def.size || 1.4) * (isBoss ? 1.45 : 1.0);
     const isJohnny = def.file === 'Johnny Unleashed.glb';
-    const sc = isJohnny ? Math.min(2.6, Math.max(0.85, targetH * 0.58)) : Math.min(2.8, Math.max(0.25, targetH / rawH));
+    const minSc = isBoss ? 0.68 : 0.38;
+    const sc = isJohnny ? Math.min(2.8, Math.max(0.95, targetH * 0.6)) : Math.min(2.8, Math.max(minSc, targetH / rawH));
     mesh.scale.setScalar(sc); mesh.position.set(x, 0, z); mesh.rotation.y = team === 'blue' ? Math.PI : 0;
     const jCol = team === 'blue' ? state.johnnyColor : 0xff1aff;
     let tag = null;
@@ -137,7 +139,7 @@ export function createBattleManager(scene, sfx, onState) {
     const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult) * (customSize ? 2.2 : 1));
     const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult));
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : 1;
-    const fObj = { id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd * 0.78, sc: targetH, cd: 0, boss: !!def.boss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
+    const fObj = { id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd * 0.78, sc: targetH, cd: 0, boss: isBoss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
     if (isJohnny) updateJohnnyRank(fObj, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
     fighters.push(fObj); onState(state, fighters);
   }
@@ -187,7 +189,7 @@ export function createBattleManager(scene, sfx, onState) {
       }
     }
     const jobs = [], eMult = 1 + (state.survWave - 1) * 0.14;
-    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -18, 2.9, 'plasma', eMult));
+    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -18, 3.2, 'plasma', eMult));
     const count = 8 + state.survWave * 4;
     const pool = UNITS.filter((u) => !u.boss && !u.file.includes('Johnny') && u.minWave <= Math.min(14, state.survWave * 2));
     for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 18, Math.sin(ang) * 18, null, i % 6 === 0 ? 'rockets' : 'none', eMult)); }
