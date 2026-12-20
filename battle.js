@@ -6,7 +6,7 @@ import { WEAPONS, attachWeapon, createProjectileSystem } from './weapons.js';
 export function createBattleManager(scene, sfx, onState, obstacles = []) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
-  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x0f0f0f, johnnyMount: 0, survivalWpn: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 180, bestTime: 0, runStart: Date.now() };
+  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x0f0f0f, johnnyMount: 0, survivalWpn: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 180, bestTime: 0, runStart: Date.now(), finisher: null };
   function getFormSlot(idx, total, isRed, scaleBoost = 1.0) {
     const s = Math.max(1.0, Math.min(2.1, scaleBoost));
     const cols = s > 1.45 ? 4 : 5;
@@ -243,7 +243,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     onState(fighters);
   }
   async function loadWave(num, keepBlues = false, restoreLost = false) {
-    state.wave = Math.max(1, Math.min(15, num)); state.running = false; state.waveWon = false; state.champion = false;
+    state.wave = Math.max(1, Math.min(15, num)); state.running = false; state.waveWon = false; state.champion = false; state.finisher = null;
     if (state.wave === 1 && !keepBlues && !restoreLost) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 180; state.hpMult = 1.0; state.dmgMult = 1.0; state.waveStartSquad = []; } }
     if (restoreLost && state.waveStartSquad.length) {
       clearTeam();
@@ -268,7 +268,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     await Promise.all(jobs); onState(fighters);
   }
   async function startSurvival(reset = true) {
-    state.mode = 'survival'; state.running = false; state.champion = false;
+    state.mode = 'survival'; state.running = false; state.champion = false; state.finisher = null;
     if (reset) { state.survWave = 1; clearTeam(); await spawn('titan_johnny', 'blue', 0, 2, null, state.survivalWpn); }
     else {
       clearTeam('red');
@@ -289,7 +289,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   function startBattle() {
     if (!fighters.some((f) => f.team === 'blue') || !fighters.some((f) => f.team === 'red')) return false;
     if (state.mode === 'campaign') snapshotBlues();
-    state.running = true; state.waveWon = false; state.waveLost = false; state.champion = false;
+    state.running = true; state.waveWon = false; state.waveLost = false; state.champion = false; state.finisher = null;
     sfx.play('johnnyEntrance'); onState(fighters); return true;
   }
   function tryDodge(target, attacker) {
@@ -304,7 +304,13 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     }
     return false;
   }
-  function update(dt, camera) {
+  function update(rawDt, camera) {
+    let dt = rawDt;
+    if (state.finisher) {
+      state.finisher.timer -= rawDt;
+      dt = rawDt * 0.28;
+      if (state.finisher.timer <= 0) state.finisher = null;
+    }
     projectiles.update(dt);
     for (let i = blasts.length - 1; i >= 0; i--) {
       const b = blasts[i];
@@ -401,7 +407,18 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       if (f.dodgeTimer > 0) f.mesh.position.y = Math.sin((f.dodgeTimer / 0.26) * Math.PI) * 0.55;
       else if (dist > reach) f.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.011 + f.sc * 5)) * 0.22;
     }
-    for (let i = fighters.length - 1; i >= 0; i--) { if (fighters[i].hp <= 0) { const dead = fighters.splice(i, 1)[0]; const killer = fighters.find((x) => x.team !== dead.team); knockOut(dead, killer ? killer.mesh.position : new THREE.Vector3()); } }
+    for (let i = fighters.length - 1; i >= 0; i--) {
+      if (fighters[i].hp <= 0) {
+        const dead = fighters.splice(i, 1)[0];
+        const killer = fighters.find((x) => x.team !== dead.team);
+        const remainingFoes = fighters.filter((x) => x.team === dead.team).length;
+        if (remainingFoes === 0 && killer) {
+          state.finisher = { x: (dead.mesh.position.x + killer.mesh.position.x) * 0.5, y: 1.1 * Math.max(dead.sc, killer.sc), z: (dead.mesh.position.z + killer.mesh.position.z) * 0.5, sc: Math.max(dead.sc, killer.sc), timer: 0.95 };
+          sfx.play('stomp');
+        }
+        knockOut(dead, killer ? killer.mesh.position : new THREE.Vector3());
+      }
+    }
     const blues = fighters.filter((f) => f.team === 'blue').length, reds = fighters.filter((f) => f.team === 'red').length;
     if (state.running && (blues === 0 || reds === 0)) {
       state.running = false;
