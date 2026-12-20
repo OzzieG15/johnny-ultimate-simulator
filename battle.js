@@ -68,15 +68,12 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     }
     return cache.get(file).then(({ scene: orig, clips, rawH, topY }) => ({ mesh: SkeletonUtils.clone(orig), clips, rawH, topY }));
   }
-  function getJohnnyTitle(lvl) {
-    if (lvl >= 15) return '👑 SUPREME COLOSSAL JOHNNY';
-    if (lvl >= 13) return '🦖 GODZILLA KING JOHNNY';
-    if (lvl >= 11) return '🔥 KAIJU LORD JOHNNY';
-    if (lvl >= 9) return '🌌 GALACTIC JOHNNY';
-    if (lvl >= 7) return '⚡ OMEGA JOHNNY';
-    if (lvl >= 5) return '🛡️ TITAN JOHNNY';
-    if (lvl >= 3) return '⭐ SUPER JOHNNY';
-    return '⭐ JOHNNY';
+  function getJohnnyTitle(lvl, unitId = 'hero_johnny') {
+    if (unitId === 'supreme_johnny' || lvl >= 15) return '👑 SUPREME COLOSSAL JOHNNY';
+    if (unitId === 'johnny' || lvl >= 11) return '🦖 GODZILLA JOHNNY';
+    if (unitId === 'titan_johnny' || lvl >= 5) return '🛡️ TITAN JOHNNY';
+    if (lvl >= 3) return '⚡ SUPER HERO JOHNNY';
+    return '⭐ HERO JOHNNY';
   }
   function makeNameTag(text, colHex, yPos = 2.48) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 96;
@@ -92,9 +89,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   function updateJohnnyRank(f, lvl) {
     if (!f.tag) return;
-    const title = getJohnnyTitle(lvl);
-    if (f.lastTitle === title) return;
-    f.lastTitle = title;
+    const title = getJohnnyTitle(lvl, f.id);
+    if (f.lastTitle === title && f.lastCol === f.jCol) return;
+    f.lastTitle = title; f.lastCol = f.jCol;
     const g = f.tag.c.getContext('2d'); g.clearRect(0, 0, 512, 96);
     g.fillStyle = 'rgba(15,23,42,0.82)'; g.fillRect(16, 12, 480, 72);
     g.strokeStyle = '#' + f.jCol.toString(16).padStart(6, '0'); g.lineWidth = 4; g.strokeRect(16, 12, 480, 72);
@@ -102,14 +99,33 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     g.fillText(title, 256, 50); f.tag.tex.needsUpdate = true;
   }
   function addJohnnyGear(mesh, col, mIdx) {
+    for (let i = mesh.children.length - 1; i >= 0; i--) { if (mesh.children[i].userData && mesh.children[i].userData.jGear) mesh.remove(mesh.children[i]); }
     const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 });
-    const add = (g, m, p, rx = 0, rz = 0) => { const s = new THREE.Mesh(g, m); s.position.set(...p); s.rotation.set(rx, 0, rz); mesh.add(s); };
+    const add = (g, m, p, rx = 0, rz = 0) => { const s = new THREE.Mesh(g, m); s.position.set(...p); s.rotation.set(rx, 0, rz); s.userData = { jGear: true }; mesh.add(s); };
     [[0, 1.92, 0.01, 0.13, 0.028, -0.22], [0, 1.92, -0.03, 0.15, 0.03, -0.4], [0, 1.89, -0.075, 0.14, 0.028, -0.58], [0, 1.84, -0.1, 0.12, 0.024, -0.78]].forEach(([x, y, z, l, r, rx]) => add(new THREE.CylinderGeometry(0, r, l, 3), mat, [x, y, z], rx));
     if (mIdx === 1) [-1, 1].forEach((s) => { add(new THREE.BoxGeometry(0.55, 0.06, 0.22), dark, [s * 0.42, 1.52, -0.22], 0, -s * 0.25); add(new THREE.BoxGeometry(0.45, 0.04, 0.18), mat, [s * 0.48, 1.48, -0.22], 0, -s * 0.23); });
     else if (mIdx === 2) [-0.24, 0.24].forEach((x) => { add(new THREE.CylinderGeometry(0.05, 0.06, 0.42, 8), dark, [x, 1.62, -0.16], Math.PI / 2); add(new THREE.SphereGeometry(0.045, 8, 8), mat, [x, 1.62, 0.04]); });
     else if (mIdx === 3) { add(new THREE.BoxGeometry(0.22, 0.22, 0.12), dark, [0, 1.5, -0.18]); [-0.22, 0.22].forEach((x) => { add(new THREE.CylinderGeometry(0.03, 0.04, 0.55, 8), dark, [x, 1.68, -0.22], -0.2); add(new THREE.TorusGeometry(0.09, 0.02, 8, 16), mat, [x, 1.86, -0.28], Math.PI / 2); }); }
     else [[0, 1.56, -0.19, 0.28, 0.038], [0, 1.5, -0.22, 0.36, 0.048], [0, 1.34, -0.22, 0.36, 0.048], [0, 1.19, -0.2, 0.26, 0.038], [-0.14, 1.42, -0.095, 0.14, 0.024], [0.14, 1.42, -0.095, 0.14, 0.024]].forEach(([x, y, z, l, r]) => add(new THREE.CylinderGeometry(0, r, l, 3), mat, [x, y, z], -1.05));
+  }
+  function applyJohnnySkin(colHex) {
+    state.johnnyColor = colHex;
+    const hasCustomSkin = colHex && colHex !== 0x0f0f0f;
+    for (const f of fighters) {
+      if (f.isJohnny && f.team === 'blue') {
+        f.jCol = colHex;
+        addJohnnyGear(f.mesh, colHex, state.johnnyMount);
+        updateJohnnyRank(f, f.vetLvl);
+        if (hasCustomSkin && !f.hasSkinBoost) {
+          f.hasSkinBoost = true;
+          f.maxHp = Math.round(f.maxHp * 1.12);
+          f.hp = Math.min(f.maxHp, Math.round(f.hp * 1.12));
+          f.dmg = Math.round(f.dmg * 1.12);
+          syncHpBar(f);
+        }
+      }
+    }
   }
   function launchFireworks() {
     const cols = [0x38bdf8, 0xfacc15, 0xf43f5e, 0x22c55e, 0xa855f7];
@@ -243,7 +259,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const jCol = team === 'blue' ? state.johnnyColor : 0xff1e4f;
     const barY = isJohnny ? 2.1 : (topY + 0.35);
     let tag = null;
-    if (isJohnny) { addJohnnyGear(mesh, jCol, team === 'blue' ? state.johnnyMount : 0); tag = makeNameTag(def.id === 'supreme_johnny' ? '👑 SUPREME COLOSSAL JOHNNY' : def.id === 'johnny' ? '🦖 TITAN JOHNNY' : '⭐ JOHNNY', jCol, barY + 0.38); mesh.add(tag.sp); sfx.play('johnnyEntrance'); }
+    if (isJohnny) { addJohnnyGear(mesh, jCol, team === 'blue' ? state.johnnyMount : 0); tag = makeNameTag(getJohnnyTitle(1, def.id), jCol, barY + 0.38); mesh.add(tag.sp); sfx.play('johnnyEntrance'); }
     const wpn = attachWeapon(mesh, weaponId);
     let mixer = null, actions = {};
     if (clips.length) {
@@ -265,16 +281,18 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const campScale = (team === 'red' && state.mode === 'campaign') ? (1 + (state.wave - 1) * 0.07 + (state.wave === 15 ? 0.8 : 0)) : 1.0;
     const sizeHpMult = customSize ? (1 + customSize * 0.65) : 1.0;
     const sizeDmgMult = customSize ? (1 + customSize * 0.35) : 1.0;
-    const heroHpEdge = team === 'blue' ? (isJohnny ? 1.25 : 1.15) : 1.0;
-    const heroDmgEdge = team === 'blue' ? 1.15 : 1.0;
+    const hasSkinBoost = isJohnny && team === 'blue' && state.johnnyColor !== 0x0f0f0f;
+    const skinMult = hasSkinBoost ? 1.12 : 1.0;
+    const heroHpEdge = team === 'blue' ? (isJohnny ? 1.25 * skinMult : 1.15) : 1.0;
+    const heroDmgEdge = team === 'blue' ? (isJohnny ? 1.15 * skinMult : 1.15) : 1.0;
     const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult * heroHpEdge : enemyMult * campScale) * sizeHpMult);
     const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult * heroDmgEdge : enemyMult * (1 + (campScale - 1) * 0.65)) * sizeDmgMult);
-    const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : def.id === 'supreme_johnny' ? 15 : 1;
+    const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 11 : def.id === 'supreme_johnny' ? 15 : 1;
     const strafeDir = (fighters.length % 2 === 0 ? 1 : -1);
     const rawRange = Math.max(wpn.range || 0, def.role === 'ranged' ? 13.5 : 0);
     const baseRange = rawRange > 0 ? Math.min(13.5, rawRange) : 0;
     const armorMult = (def.id === 'supreme_johnny' || def.id === 'johnny') ? 0.60 : def.id === 'titan_johnny' ? 0.70 : (isJohnny && team === 'blue') ? 0.75 : isBoss ? 0.78 : 1.0;
-    const f = { id: def.id, wId: weaponId, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, sc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, strafeDir, strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, maxHp, hp: maxHp, dmg, spd: def.spd * 0.58, sr: 0, cd: 0, range: baseRange, wColor: wpn.color };
+    const f = { id: def.id, wId: weaponId, name: def.name, role: def.role || 'fighter', isJohnny, hasSkinBoost, jCol, lastCol: jCol, tag, lastTitle: '', baseScale: sc, sc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, strafeDir, strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, maxHp, hp: maxHp, dmg, spd: def.spd * 0.58, sr: 0, cd: 0, range: baseRange, wColor: wpn.color };
     if (isJohnny) updateJohnnyRank(f, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
     fighters.push(f); onState(fighters);
   }
@@ -530,5 +548,5 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       onState(fighters);
     }
   }
-  return { state, fighters, getFormSlot, refundFighter, refundAllBlues, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
+  return { state, fighters, getFormSlot, refundFighter, refundAllBlues, applyJohnnySkin, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
 }
