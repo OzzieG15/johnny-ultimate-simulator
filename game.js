@@ -20,6 +20,12 @@ document.body.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.2, -7); controls.enableDamping = true;
 controls.minDistance = 3.5; controls.maxDistance = 42; controls.maxPolarAngle = Math.PI * 0.46;
+const resetCam = (isRed = false) => {
+  spinLeft = 0; manualCamTimer = 0;
+  controls.target.set(0, 1.2, isRed ? 7 : -7);
+  camera.position.set(0, 6.8, isRed ? -15.5 : 15.5);
+  controls.update();
+};
 let manualCamTimer = 0, shakeTime = 0, shakeMag = 0, arenaPicked = false, bossCycle = 0, spinUnit = null, spinLeft = 0, waveUpgrades = 0;
 const shake = (mag = 0.24, dur = 0.25) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur); };
 scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
@@ -62,8 +68,7 @@ function showRecords(title = '🏅 PERSONAL BESTS') {
 async function prestigeReset() {
   waveUpgrades = 0; battle.clearTeam(); battle.state.wave = 1; battle.state.coins = 180; battle.state.waveStartCoins = 180;
   battle.state.waveStartSquad = []; battle.state.hpMult = 1.0; battle.state.dmgMult = 1.0; battle.state.champion = false;
-  battle.state.waveWon = false;
-  controls.target.set(0, 1.2, -7); camera.position.set(0, 6.8, 15.5);
+  battle.state.waveWon = false; resetCam();
   saveGame(battle.state); refreshUnitList(); await battle.loadWave(1, false, false);
 }
 const modeList = [ { id: 'campaign', label: '🏆 Campaign' }, { id: 'survival', label: '🦖 1vAll Survival' }, { id: 'pvp', label: '🌐 2-Device PvP' }, { id: 'sandbox', label: '🧪 Sandbox' }, { id: 'lab', label: '🎨 Johnny Lab' } ];
@@ -79,9 +84,9 @@ const modeSel = mkSel(topBar, modeList, async (idx) => {
   bossLab.setVisible(appMode === 'lab');
   if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; arenaSel.style.display = 'block'; controls.target.set(0, 1.8, 0); camera.position.set(0, 6, 11); status.textContent = '🎨 Customize Johnny & Test Ultimates!'; }
   else if (appMode === 'survival') { dropZone.visible = false; arenaSel.style.display = 'none'; await battle.startSurvival(true); }
-  else if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; spawnTeam = 'blue'; refreshUnitList(); arenaSel.style.display = 'none'; status.textContent = '🌐 Tap Host (Blue) or enter Code & Join (Red)!'; }
-  else if (appMode === 'sandbox') { battle.clearTeam(); refreshUnitList(); updateHud(); status.textContent = '🧪 Sandbox: Place Blue & Red or spawn Bosses!'; }
-  else { battle.state.mode = 'campaign'; controls.target.set(0, 1.2, -7); camera.position.set(0, 6.8, 15.5); refreshUnitList(); await battle.loadWave(battle.state.wave); }
+  else if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; spawnTeam = 'blue'; resetCam(); refreshUnitList(); arenaSel.style.display = 'none'; status.textContent = '🌐 Tap Host (Blue) or enter Code & Join (Red)!'; }
+  else if (appMode === 'sandbox') { battle.clearTeam(); resetCam(); refreshUnitList(); updateHud(); status.textContent = '🧪 Sandbox: Place Blue & Red or spawn Bosses!'; }
+  else { battle.state.mode = 'campaign'; resetCam(); refreshUnitList(); await battle.loadWave(battle.state.wave); }
 }, '1.1', '#6d28d9', '#a78bfa');
 const arenaSel = mkSel(topBar, ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); arenaPicked = true; arenaSel.style.display = 'none'; status.textContent = `Arena: ${a.name}`; });
 const teamBtn = mkBtn(topBar, '🔵 Blue', '#2563eb', () => { spawnTeam = spawnTeam === 'blue' ? 'red' : 'blue'; teamBtn.textContent = spawnTeam === 'blue' ? '🔵 Blue' : '🔴 Red'; teamBtn.style.background = spawnTeam === 'blue' ? '#2563eb' : '#e11d48'; });
@@ -92,12 +97,12 @@ const gearBtn = mkBtn(topBar, '⚙️', '#334155', () => { drawer.style.display 
 const pvpBar = document.createElement('div');
 pvpBar.style.cssText = 'position:fixed;top:106px;left:10px;right:10px;display:none;gap:5px;z-index:20;';
 document.body.appendChild(pvpBar);
-mkBtn(pvpBar, '🔵 Host (Blue)', '#2563eb', async () => { spawnTeam = 'blue'; pvpCoins = 600; pvpDraft = []; battle.clearTeam(); dropZone.rotation.z = 0; controls.target.set(0, 1.2, -7); camera.position.set(0, 6.8, 15.5); await pvp.host(); updateHud(); });
+mkBtn(pvpBar, '🔵 Host (Blue)', '#2563eb', async () => { spawnTeam = 'blue'; pvpCoins = 600; pvpDraft = []; battle.clearTeam(); dropZone.rotation.z = 0; resetCam(false); await pvp.host(); updateHud(); });
 const codeIn = document.createElement('input'); codeIn.placeholder = '4-Digit Code'; codeIn.maxLength = 4; codeIn.inputMode = 'numeric';
 codeIn.style.cssText = 'width:92px;padding:7px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#fff;font-weight:800;text-align:center;font-size:12px;';
 pvpBar.appendChild(codeIn);
-mkBtn(pvpBar, '🔴 Join (Red)', '#e11d48', async () => { if (await pvp.joinRoom(codeIn.value)) { spawnTeam = 'red'; pvpCoins = 600; pvpDraft = []; battle.clearTeam(); dropZone.rotation.z = Math.PI; controls.target.set(0, 1.2, 7); camera.position.set(0, 6.8, -15.5); updateHud(); } });
-const stopBtn = mkBtn(document.body, '🛑 Stop', '#dc2626', async () => { battle.state.running = false; battle.state.champion = false; overlay.style.display = 'none'; if (appMode === 'survival') { appMode = 'campaign'; modeSel.value = 0; } unitSel.style.display = 'block'; pickRow.style.display = 'flex'; refreshUnitList(); if (appMode === 'campaign') await battle.loadWave(battle.state.wave, false, true); });
+mkBtn(pvpBar, '🔴 Join (Red)', '#e11d48', async () => { if (await pvp.joinRoom(codeIn.value)) { spawnTeam = 'red'; pvpCoins = 600; pvpDraft = []; battle.clearTeam(); dropZone.rotation.z = Math.PI; resetCam(true); updateHud(); } });
+const stopBtn = mkBtn(document.body, '🛑 Stop', '#dc2626', async () => { battle.state.running = false; battle.state.champion = false; overlay.style.display = 'none'; if (appMode === 'survival') { appMode = 'campaign'; modeSel.value = 0; } unitSel.style.display = 'block'; pickRow.style.display = 'flex'; resetCam(); refreshUnitList(); if (appMode === 'campaign') await battle.loadWave(battle.state.wave, false, true); });
 stopBtn.style.cssText = 'position:fixed;bottom:14px;right:14px;padding:9px 14px;border:none;border-radius:10px;background:rgba(220,38,38,0.88);color:#fff;font-weight:800;font-size:13px;z-index:20;display:none;';
 const drawer = document.createElement('div');
 drawer.style.cssText = 'position:fixed;top:106px;left:10px;right:10px;display:none;flex-wrap:wrap;gap:6px;background:rgba(15,23,42,0.95);padding:10px;border-radius:12px;border:1px solid #38bdf8;z-index:25;';
@@ -207,13 +212,13 @@ const pwrBtn = mkBtn(battleBar, '+60🪙', '#9333ea', () => {
   status.textContent = `💪 Squad Powered Up! (${2 - waveUpgrades} left this wave)`;
 });
 const nxtBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
-  battle.state.running = false; spinLeft = 0; overlay.style.display = 'none'; waveUpgrades = 0;
-  if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; pvp.resetRound(true); updateHud(); return; }
+  battle.state.running = false; overlay.style.display = 'none'; waveUpgrades = 0;
+  if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; resetCam((pvp.getRole() || spawnTeam) === 'red'); pvp.resetRound(true); updateHud(); return; }
   if (battle.state.champion) { await prestigeReset(); return; }
   const won = battle.state.waveWon, restore = !won && appMode === 'campaign';
   if (won) battle.state.wave = Math.min(WAVES.length, battle.state.wave + 1);
   if (!won && !restore) battle.clearTeam(null);
-  refreshUnitList(); await battle.loadWave(battle.state.wave, won, restore);
+  resetCam(); refreshUnitList(); await battle.loadWave(battle.state.wave, won, restore);
 });
 const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;';
 dock.appendChild(labBar);
