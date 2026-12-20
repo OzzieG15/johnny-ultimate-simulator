@@ -7,6 +7,11 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
   const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x00f0ff, johnnyMount: 0, survivalWpn: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 180, bestTime: 0, runStart: Date.now() };
+  function getFormSlot(idx, total, isRed) {
+    const cols = 6, row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols);
+    const col = (idx % cols) - (rowCount - 1) * 0.5;
+    return { x: col * 2.8, z: (isRed ? -1 : 1) * (13 + row * 2.8) };
+  }
   function loadModel(file) {
     if (!cache.has(file)) {
       cache.set(file, new Promise((res) => {
@@ -171,21 +176,16 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     state.waveStartSquad = fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.spawnX ?? f.mesh.position.x, z: f.spawnZ ?? f.mesh.position.z }));
   }
   function regroupBlues() {
-    const placed = [];
-    for (const f of fighters) {
-      if (f.team !== 'blue') continue;
+    const blues = fighters.filter((f) => f.team === 'blue');
+    blues.forEach((f, idx) => {
       f.vetLvl++;
-      let sx = f.spawnX ?? 0, sz = f.spawnZ ?? 4.5;
-      while (placed.some((p) => Math.hypot(p.x - sx, p.z - sz) < 1.8)) {
-        sx += 2.2;
-        if (sx > 20) { sx = -18; sz += 2.6; }
-      }
-      f.spawnX = sx; f.spawnZ = sz; placed.push({ x: sx, z: sz });
-      f.mesh.position.set(sx, 0, sz); f.mesh.rotation.set(0, Math.PI, 0);
+      const slot = getFormSlot(idx, blues.length, false);
+      f.spawnX = slot.x; f.spawnZ = slot.z;
+      f.mesh.position.set(slot.x, 0, slot.z); f.mesh.rotation.set(0, Math.PI, 0);
       f.mesh.scale.setScalar(Math.min(f.baseScale * 1.6, f.baseScale * (1 + (f.vetLvl - 1) * 0.04)));
       f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.15));
       const pct = f.hp / f.maxHp; f.hpFill.scale.x = pct; f.hpFill.position.x = -(1 - pct) * 0.52;
-    }
+    });
   }
   function clearTeam(team = null) {
     for (let i = fighters.length - 1; i >= 0; i--) { if (!team || fighters[i].team === team) { scene.remove(fighters[i].mesh); fighters.splice(i, 1); } }
@@ -196,18 +196,20 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     if (state.wave === 1 && !keepBlues && !restoreLost) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 180; state.hpMult = 1.0; state.dmgMult = 1.0; state.waveStartSquad = []; } }
     if (restoreLost && state.waveStartSquad.length) {
       clearTeam('blue'); state.coins = state.waveStartCoins;
-      for (const b of state.waveStartSquad) await spawn(b.id, 'blue', b.x, b.z, null, b.wId);
+      for (let i = 0; i < state.waveStartSquad.length; i++) {
+        const b = state.waveStartSquad[i], slot = getFormSlot(i, state.waveStartSquad.length, false);
+        await spawn(b.id, 'blue', slot.x, slot.z, null, b.wId);
+      }
     } else if (keepBlues) regroupBlues();
     state.waveLost = false; snapshotBlues();
     clearTeam('red');
     const w = WAVES[state.wave - 1], flat = [];
     for (const [uId, count, sz] of w.enemies) for (let i = 0; i < count; i++) flat.push({ uId, sz });
-    const cols = 6, total = flat.length, jobs = [];
+    const jobs = [];
     flat.forEach((item, idx) => {
-      const row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols);
-      const col = (idx % cols) - (rowCount - 1) * 0.5;
+      const slot = getFormSlot(idx, flat.length, true);
       const wpn = state.wave >= 7 && idx % 3 === 0 ? 'plasma' : state.wave >= 4 && idx % 4 === 0 ? 'rockets' : 'none';
-      jobs.push(spawn(item.uId, 'red', col * 2.8, -13 - row * 2.8, item.sz || null, wpn));
+      jobs.push(spawn(item.uId, 'red', slot.x, slot.z, item.sz || null, wpn));
     });
     await Promise.all(jobs); onState(fighters);
   }
@@ -335,5 +337,5 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       onState(fighters);
     }
   }
-  return { state, fighters, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
+  return { state, fighters, getFormSlot, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
 }
