@@ -53,17 +53,31 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   function loadModel(file) {
     if (!cache.has(file)) {
+      const candidates = [file];
+      if (file.includes('-')) {
+        const [prefix, rest] = file.split('-');
+        candidates.push(`${prefix}-${rest.replace(/O/g, '0').replace(/I/g, 'l')}`);
+        candidates.push(`${prefix}-${rest.replace(/0/g, 'O').replace(/l/g, 'I')}`);
+        candidates.push(`${prefix}.glb`);
+      }
+      const uniqueFiles = [...new Set(candidates)];
       cache.set(file, new Promise((res) => {
-        loader.load('./' + file, (g) => {
-          const box = new THREE.Box3().setFromObject(g.scene);
-          const sz = box.getSize(new THREE.Vector3());
-          const rawH = Math.max(1.0, Math.min(8, sz.y || 2));
-          const topY = Math.max(1.0, Math.min(8, box.max.y || rawH));
-          res({ scene: g.scene, clips: g.animations || [], rawH, topY });
-        }, undefined, () => {
-          const fb = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
-          fb.position.y = 0.75; const w = new THREE.Group(); w.add(fb); res({ scene: w, clips: [], rawH: 1.5, topY: 1.5 });
-        });
+        const tryNext = (idx) => {
+          if (idx >= uniqueFiles.length) {
+            const fb = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+            fb.position.y = 0.75; const w = new THREE.Group(); w.add(fb);
+            res({ scene: w, clips: [], rawH: 1.5, topY: 1.5 });
+            return;
+          }
+          loader.load('./' + uniqueFiles[idx], (g) => {
+            const box = new THREE.Box3().setFromObject(g.scene);
+            const sz = box.getSize(new THREE.Vector3());
+            const rawH = Math.max(1.0, Math.min(8, sz.y || 2));
+            const topY = Math.max(1.0, Math.min(8, box.max.y || rawH));
+            res({ scene: g.scene, clips: g.animations || [], rawH, topY });
+          }, undefined, () => tryNext(idx + 1));
+        };
+        tryNext(0);
       }));
     }
     return cache.get(file).then(({ scene: orig, clips, rawH, topY }) => ({ mesh: SkeletonUtils.clone(orig), clips, rawH, topY }));
