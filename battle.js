@@ -171,12 +171,16 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     state.waveStartSquad = fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.spawnX ?? f.mesh.position.x, z: f.spawnZ ?? f.mesh.position.z }));
   }
   function regroupBlues() {
-    let idx = 0;
+    const placed = [];
     for (const f of fighters) {
       if (f.team !== 'blue') continue;
-      const col = (idx % 6) - 2.5, row = Math.floor(idx / 6); idx++; f.vetLvl++;
-      const sx = f.spawnX !== undefined ? f.spawnX : col * 2.6;
-      const sz = f.spawnZ !== undefined ? f.spawnZ : 3.1 + row * 2.5;
+      f.vetLvl++;
+      let sx = f.spawnX ?? 0, sz = f.spawnZ ?? 4.5;
+      while (placed.some((p) => Math.hypot(p.x - sx, p.z - sz) < 1.8)) {
+        sx += 2.2;
+        if (sx > 20) { sx = -18; sz += 2.6; }
+      }
+      f.spawnX = sx; f.spawnZ = sz; placed.push({ x: sx, z: sz });
       f.mesh.position.set(sx, 0, sz); f.mesh.rotation.set(0, Math.PI, 0);
       f.mesh.scale.setScalar(Math.min(f.baseScale * 1.6, f.baseScale * (1 + (f.vetLvl - 1) * 0.04)));
       f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.15));
@@ -196,14 +200,15 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     } else if (keepBlues) regroupBlues();
     state.waveLost = false; snapshotBlues();
     clearTeam('red');
-    const w = WAVES[state.wave - 1], jobs = []; let idx = 0;
-    for (const [uId, count, sz] of w.enemies) {
-      for (let i = 0; i < count; i++) {
-        const col = (idx % 6) - 2.5, row = Math.floor(idx / 6);
-        const wpn = state.wave >= 7 && idx % 3 === 0 ? 'plasma' : state.wave >= 4 && idx % 4 === 0 ? 'rockets' : 'none';
-        jobs.push(spawn(uId, 'red', col * 2.8 + (Math.random() - 0.5), -14 - row * 2.5, sz || null, wpn)); idx++;
-      }
-    }
+    const w = WAVES[state.wave - 1], flat = [];
+    for (const [uId, count, sz] of w.enemies) for (let i = 0; i < count; i++) flat.push({ uId, sz });
+    const cols = 6, total = flat.length, jobs = [];
+    flat.forEach((item, idx) => {
+      const row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols);
+      const col = (idx % cols) - (rowCount - 1) * 0.5;
+      const wpn = state.wave >= 7 && idx % 3 === 0 ? 'plasma' : state.wave >= 4 && idx % 4 === 0 ? 'rockets' : 'none';
+      jobs.push(spawn(item.uId, 'red', col * 2.8, -13 - row * 2.8, item.sz || null, wpn));
+    });
     await Promise.all(jobs); onState(fighters);
   }
   async function startSurvival(reset = true) {
