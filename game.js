@@ -164,7 +164,7 @@ const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:
 const unitSel = mkSel(pickRow, [], () => {});
 const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `${w.cost}🪙 ${w.name}` : w.name })), async () => { battle.state.survivalWpn = WEAPONS[wpnSel.value].id; if (appMode === 'survival') await battle.startSurvival(true); });
 function saveGame(s) {
-  const squad = battle.fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.spawnX ?? f.mesh.position.x, z: f.spawnZ ?? f.mesh.position.z }));
+  const squad = battle.fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.spawnX ?? f.mesh.position.x, z: f.spawnZ ?? f.mesh.position.z, cost: f.cost || 0 }));
   localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, waveStartCoins: s.waveStartCoins, waveStartSquad: s.waveStartSquad, squad, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart }));
 }
 function refreshUnitList() {
@@ -201,13 +201,34 @@ function updateHud() {
   else if (appMode === 'sandbox') status.textContent = `🧪 SANDBOX — Tap floor to place | 🔵${blues} vs 🔴${reds}`;
   else if (s.waveWon) status.textContent = `🏆 VICTORY! Tap Next Wave!`;
   else if (s.waveLost) status.textContent = `💀 DEFEATED! Tap Retry Wave to restore squad!`;
-  else if (appMode === 'campaign') status.textContent = `${w.title} | 🔵${blues} vs 🔴${reds}`;
+  else if (appMode === 'campaign') status.textContent = `${w.title} | 🔵${blues} vs 🔴${reds}${blues ? ' | Tap player to refund' : ''}`;
 }
 const battle = createBattleManager(scene, sfx, updateHud, arenaMgr.obstacles);
 let savedData = {};
 try { savedData = JSON.parse(localStorage.getItem('johnnySimSave') || '{}'); Object.assign(battle.state, savedData); } catch {}
 if (battle.state.champion) battle.state.champion = false;
 refreshUnitList();
+function refundUnit(f) {
+  if (!f || battle.state.running) return false;
+  const idx = battle.fighters.indexOf(f);
+  if (idx === -1) return false;
+  scene.remove(f.mesh);
+  battle.fighters.splice(idx, 1);
+  if (spinUnit === f) { spinUnit = null; spinLeft = 0; }
+  const back = f.cost || 0;
+  if (appMode === 'campaign' && f.team === 'blue') {
+    battle.state.coins += back;
+    battle.snapshotBlues();
+  } else if (appMode === 'pvp') {
+    pvpCoins += back;
+    const di = pvpDraft.findIndex((d) => Math.hypot(d.x - f.mesh.position.x, d.z - f.mesh.position.z) < 0.8);
+    if (di !== -1) pvpDraft.splice(di, 1);
+  }
+  sfx.play('hit');
+  updateHud();
+  if (appMode === 'campaign' || appMode === 'pvp') status.textContent = `↩️ Sent ${f.name} back (+${back}🪙 refunded)`;
+  return true;
+}
 async function deployAt(x, z) {
   if (battle.state.running || appMode === 'lab' || appMode === 'survival') return;
   const u = UNITS[Number(unitSel.value)] || UNITS[0], w = WEAPONS[Number(wpnSel.value)] || WEAPONS[0], totalCost = u.cost + w.cost;
@@ -240,9 +261,24 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 renderer.domElement.addEventListener('pointerup', (e) => {
   isDown = false;
   if (Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 8) return;
+  if (battle.state.running || appMode === 'lab' || appMode === 'survival') return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(ptr, camera); const hit = new THREE.Vector3();
-  if (ray.ray.intersectPlane(plane, hit) && hit.length() < 37) deployAt(hit.x, hit.z);
+  ray.setFromCamera(ptr, camera);
+  const myTeam = appMode === 'campaign' ? 'blue' : appMode === 'pvp' ? (pvp.getRole() || spawnTeam) : null;
+  const candidates = battle.fighters.filter((f) => !myTeam || f.team === myTeam);
+  const hits = ray.intersectObjects(candidates.map((f) => f.mesh), true);
+  if (hits.length) {
+    let obj = hits[0].object;
+    while (obj && !candidates.some((f) => f.mesh === obj)) obj = obj.parent;
+    const picked = candidates.find((f) => f.mesh === obj);
+    if (picked && refundUnit(picked)) return;
+  }
+  const hit = new THREE.Vector3();
+  if (ray.ray.intersectPlane(plane, hit) && hit.length() < 37) {
+    const near = candidates.find((f) => Math.hypot(f.mesh.position.x - hit.x, f.mesh.position.z - hit.z) < 1.35 * f.sc);
+    if (near && refundUnit(near)) return;
+    deployAt(hit.x, hit.z);
+  }
 });
 battleBar.style.cssText = 'display:flex;gap:5px;';
 dock.appendChild(battleBar);
