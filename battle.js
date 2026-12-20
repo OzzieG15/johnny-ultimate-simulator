@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { UNITS, WAVES } from './units.js';
-import { attachWeapon, createProjectileSystem } from './weapons.js';
+import { WEAPONS, attachWeapon, createProjectileSystem } from './weapons.js';
 export function createBattleManager(scene, sfx, onState, obstacles = []) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
@@ -11,6 +11,40 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const cols = 6, row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols);
     const col = (idx % cols) - (rowCount - 1) * 0.5;
     return { x: col * 2.8, z: (isRed ? -1 : 1) * (13 + row * 2.8) };
+  }
+  function getUnitValue(unitId, weaponId = 'none') {
+    const u = UNITS.find((x) => x.id === unitId);
+    const w = WEAPONS.find((x) => x.id === weaponId);
+    return (u ? u.cost : 0) + (w ? w.cost : 0);
+  }
+  function refundFighter(targetFighter) {
+    const idx = fighters.indexOf(targetFighter);
+    if (idx === -1) return 0;
+    const f = fighters.splice(idx, 1)[0];
+    scene.remove(f.mesh);
+    const val = getUnitValue(f.id, f.wId);
+    const blues = fighters.filter((x) => x.team === 'blue');
+    blues.forEach((b, i) => {
+      const slot = getFormSlot(i, blues.length, false);
+      b.spawnX = slot.x; b.spawnZ = slot.z;
+      b.mesh.position.set(slot.x, 0, slot.z);
+    });
+    if (state.mode === 'campaign') snapshotBlues();
+    onState(fighters);
+    return val;
+  }
+  function refundAllBlues() {
+    let total = 0;
+    for (let i = fighters.length - 1; i >= 0; i--) {
+      if (fighters[i].team === 'blue') {
+        total += getUnitValue(fighters[i].id, fighters[i].wId);
+        scene.remove(fighters[i].mesh);
+        fighters.splice(i, 1);
+      }
+    }
+    if (state.mode === 'campaign') snapshotBlues();
+    onState(fighters);
+    return total;
   }
   function loadModel(file) {
     if (!cache.has(file)) {
@@ -362,5 +396,5 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       onState(fighters);
     }
   }
-  return { state, fighters, getFormSlot, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
+  return { state, fighters, getFormSlot, refundFighter, refundAllBlues, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
 }
