@@ -112,7 +112,7 @@ dock.style.cssText = 'position:fixed;bottom:10px;left:10px;right:10px;display:fl
 document.body.appendChild(dock);
 const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(pickRow);
 const unitSel = mkSel(pickRow, [], () => {});
-const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `${w.cost}🪙 ${w.name}` : w.name })), async () => { if (battle.state.survivalWpn = WEAPONS[wpnSel.value].id; appMode === 'survival') await battle.startSurvival(true); });
+const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `${w.cost}🪙 ${w.name}` : w.name })), async () => { battle.state.survivalWpn = WEAPONS[wpnSel.value].id; if (appMode === 'survival') await battle.startSurvival(true); });
 function saveGame(s) { localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart })); }
 function refreshUnitList() {
   unitSel.innerHTML = '';
