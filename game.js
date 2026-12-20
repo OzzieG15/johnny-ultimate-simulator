@@ -210,8 +210,8 @@ function updateHud() {
   else if (appMode === 'pvp' && !s.running && (blues > 0 && reds > 0)) status.textContent = blues > reds ? '🔵 BLUE TEAM WINS! Tap Reset!' : '🔴 RED TEAM WINS! Tap Reset!';
   else if (appMode === 'survival') status.textContent = `🌊 1vALL SURVIVAL — Wave ${s.survWave} | Left: ${reds}`;
   else if (appMode === 'sandbox') status.textContent = refundMode ? `↩️ SEND HOME MODE — Tap any unit to remove (${blues}🔵 vs ${reds}🔴)` : `🧪 PLACE MODE — Tap floor to drop | ${blues}🔵 vs ${reds}🔴`;
-  else if (s.waveWon) status.textContent = '🎉 VICTORY! Tap Next Wave!';
-  else if (s.waveLost) status.textContent = '💀 DEFEATED! Tap Retry Wave to restore squad!';
+  else if (s.waveWon) status.textContent = `🎉 VICTORY! (${blues} Left Standing) Tap Next Wave!`;
+  else if (s.waveLost) status.textContent = `💀 DEFEATED! (${reds} Enemies Left) Tap Retry Wave!`;
   else if (appMode === 'campaign') status.textContent = refundMode ? `↩️ SEND HOME MODE — Tap a blue unit to refund ($${s.coins})` : `⚔️ ${w.title} — Tap Blue Zone to place (${blues}🔵 vs ${reds}🔴)`;
 }
 const battle = createBattleManager(scene, sfx, updateHud, arenaMgr.obstacles);
@@ -377,6 +377,7 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
 (function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
+  const showSurvivors = !battle.state.running && (battle.state.waveWon || battle.state.waveLost || (appMode === 'pvp' && battle.fighters.length > 0 && !(battle.fighters.some((f) => f.team === 'blue') && battle.fighters.some((f) => f.team === 'red'))));
   if (!battle.state.running && spinLeft > 0 && spinUnit) {
     spinLeft = Math.max(0, spinLeft - dt * 2.1);
     const p = spinUnit.mesh.position, r = 5.5 * spinUnit.sc * 1.25;
@@ -386,28 +387,36 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     camera.position.set(p.x + Math.sin(angle) * r, 2.5 * spinUnit.sc * 0.7, p.z + Math.cos(angle) * r);
   } else if (manualCamTimer > 0) {
     manualCamTimer -= dt;
-  } else if (battle.state.running && battle.fighters.length && appMode !== 'lab') {
+  } else if ((battle.state.running || showSurvivors) && battle.fighters.length && appMode !== 'lab') {
     const myTeam = (appMode === 'pvp' && pvp.getRole() === 'red') ? 'red' : 'blue';
     const dir = myTeam === 'red' ? -1 : 1;
-    let sumX = 0, sumZ = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.2;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.2;
     for (const f of battle.fighters) {
       const p = f.mesh.position;
-      sumX += p.x; sumZ += p.z;
-      if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
-      if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
+      const pad = 1.1 * f.sc;
+      if (p.x - pad < minX) minX = p.x - pad;
+      if (p.x + pad > maxX) maxX = p.x + pad;
+      if (p.z - pad < minZ) minZ = p.z - pad;
+      if (p.z + pad > maxZ) maxZ = p.z + pad;
       maxSc = Math.max(maxSc, f.sc);
-      if (f.isJohnny && f.specTimer > 0.35) shake(0.22, 0.22);
+      if (battle.state.running && f.isJohnny && f.specTimer > 0.35) shake(0.22, 0.22);
     }
-    const n = battle.fighters.length;
-    const avgX = sumX / n, avgZ = sumZ / n;
-    const cx = Math.max(-10, Math.min(10, avgX));
-    const cz = Math.max(-12, Math.min(12, avgZ));
-    const spreadX = Math.min(18, maxX - minX), spreadZ = Math.min(18, maxZ - minZ);
-    const rawZoom = Math.max(0.85, maxSc / 3.0 + spreadX * 0.032 + spreadZ * 0.022);
-    const zoom = Math.min(1.65, rawZoom * getPortraitBoost());
-    camGoal.set(cx, 1.1 + maxSc * 0.25, cz - 2.2 * zoom * dir);
-    posGoal.set(cx, 7.6 * zoom + maxSc * 0.4, cz + 9.4 * zoom * dir);
-    controls.target.lerp(camGoal, dt * 6.0); camera.position.lerp(posGoal, dt * 5.5);
+    const cx = Math.max(-12, Math.min(12, (minX + maxX) * 0.5));
+    const cz = Math.max(-14, Math.min(14, (minZ + maxZ) * 0.5));
+    const widthX = Math.max(6, maxX - minX);
+    const depthZ = Math.max(6, maxZ - minZ);
+    const vFov = THREE.MathUtils.degToRad(camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov * 0.5) * camera.aspect);
+    const fitWidthDist = (widthX * 0.62) / Math.tan(hFov * 0.5);
+    const fitDepthDist = (depthZ * 0.68) / Math.tan(vFov * 0.5);
+    const minHeroDist = showSurvivors ? 7.5 + maxSc * 2.2 : 9.5 + maxSc * 2.4;
+    const dist = Math.max(minHeroDist, Math.min(28, Math.max(fitWidthDist, fitDepthDist)));
+    const camY = Math.max(5.2, dist * 0.56 + maxSc * 0.35);
+    const camZOffset = dist * 0.88 * dir;
+    camGoal.set(cx, 1.0 + maxSc * 0.3, cz);
+    posGoal.set(cx, camY, cz + camZOffset);
+    controls.target.lerp(camGoal, dt * 5.0);
+    camera.position.lerp(posGoal, dt * 4.5);
   }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
   if (shakeTime > 0) { shakeTime -= dt; camera.position.x += (Math.random() - 0.5) * shakeMag; camera.position.y += (Math.random() - 0.5) * shakeMag; }
