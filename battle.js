@@ -6,7 +6,7 @@ import { attachWeapon, createProjectileSystem } from './weapons.js';
 export function createBattleManager(scene, sfx, onState) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
-  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x00f0ff, survWeapon: 'none', waveWon: false };
+  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x00f0ff, survWeapon: 'none', waveWon: false, champion: false };
   function loadModel(file) {
     if (!cache.has(file)) {
       cache.set(file, new Promise((res) => {
@@ -60,6 +60,21 @@ export function createBattleManager(scene, sfx, onState) {
     const add = (g, p, rx = 0) => { const m = new THREE.Mesh(g, mat); m.position.set(...p); m.rotation.x = rx; mesh.add(m); };
     [[0, 1.92, 0.01, 0.13, 0.026, -0.22], [0, 1.92, -0.03, 0.15, 0.03, -0.4], [0, 1.89, -0.075, 0.14, 0.028, -0.58], [0, 1.84, -0.1, 0.12, 0.024, -0.78]].forEach(([x, y, z, l, r, rx]) => add(new THREE.CylinderGeometry(0, r, l, 4), [x, y, z], rx));
     [[0, 1.66, -0.19, 0.28, 0.038], [0, 1.5, -0.22, 0.36, 0.048], [0, 1.34, -0.22, 0.36, 0.048], [0, 1.19, -0.2, 0.26, 0.036], [-0.145, 0.045, -0.095, 0.14, 0.024], [0.145, 0.045, -0.095, 0.14, 0.024]].forEach(([x, y, z, l, r]) => add(new THREE.CylinderGeometry(0, r, l, 3), [x, y, z], -1.05));
+  }
+  function launchFireworks() {
+    const cols = [0x00f0ff, 0xff1aff, 0xfacc15, 0xff4500, 0x22c55e, 0xa855f7];
+    for (let w = 0; w < 6; w++) {
+      setTimeout(() => {
+        sfx.play(w % 2 === 0 ? 'atomic' : 'rocket');
+        const cx = (Math.random() - 0.5) * 16, cy = 6 + Math.random() * 5, cz = 4 + (Math.random() - 0.5) * 12, col = cols[w % cols.length];
+        for (let i = 0; i < 30; i++) {
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.38, 6, 6), new THREE.MeshBasicMaterial({ color: col }));
+          p.position.set(cx, cy, cz);
+          const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.25, Math.random() - 0.5).normalize().multiplyScalar(11 + Math.random() * 8);
+          scene.add(p); blasts.push({ m: p, v, life: 1.3 });
+        }
+      }, w * 450);
+    }
   }
   function knockOut(f, fromPos) {
     const dir = new THREE.Vector3().subVectors(f.mesh.position, fromPos).setY(0);
@@ -136,8 +151,9 @@ export function createBattleManager(scene, sfx, onState) {
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
     const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x22c55e : 0xef4444, side: THREE.DoubleSide }));
     hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = isJohnny ? 2.1 : rawH + 0.3; mesh.add(hpBg); scene.add(mesh);
-    const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult) * (customSize ? 2.2 : 1));
-    const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult));
+    const bossBoost = (team === 'red' && state.wave === 15) ? 2.6 : 1.0;
+    const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult * bossBoost) * (customSize ? 2.2 : 1));
+    const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult * (state.wave === 15 ? 1.55 : 1)));
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : 1;
     const fObj = { id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd * 0.78, sc: targetH, cd: 0, boss: isBoss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
     if (isJohnny) updateJohnnyRank(fObj, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
@@ -160,7 +176,7 @@ export function createBattleManager(scene, sfx, onState) {
     onState(state, fighters);
   }
   async function loadWave(wNum, keepBlues = false) {
-    state.wave = Math.max(1, Math.min(15, wNum)); state.running = false; state.waveWon = false;
+    state.wave = Math.max(1, Math.min(15, wNum)); state.running = false; state.waveWon = false; state.champion = false;
     const minBudget = 160 + (state.wave - 1) * 35;
     if (state.coins < minBudget) state.coins = minBudget;
     state.waveStartCoins = state.coins;
@@ -197,7 +213,7 @@ export function createBattleManager(scene, sfx, onState) {
   }
   function startBattle() {
     if (!fighters.some((f) => f.team === 'blue') || !fighters.some((f) => f.team === 'red')) return false;
-    state.running = true; state.waveWon = false; sfx.play('johnnyEntrance'); onState(state, fighters); return true;
+    state.running = true; state.waveWon = false; state.champion = false; sfx.play('johnnyEntrance'); onState(state, fighters); return true;
   }
   function update(dt, camera) {
     projectiles.update(dt);
@@ -253,7 +269,7 @@ export function createBattleManager(scene, sfx, onState) {
       if (blues > 0) {
         sfx.play('victory');
         if (state.mode === 'survival') { state.survWave++; setTimeout(() => startSurvival(false), 1600); }
-        else if (state.mode === 'campaign') { state.waveWon = true; state.coins += WAVES[state.wave - 1].coins; if (state.wave === 15) state.unlockedJohnny = true; }
+        else if (state.mode === 'campaign') { state.waveWon = true; state.coins += WAVES[state.wave - 1].coins; if (state.wave === 15) { state.unlockedJohnny = true; state.champion = true; launchFireworks(); } }
       } else if (state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 160 + (state.wave - 1) * 35);
       onState(state, fighters);
     }
