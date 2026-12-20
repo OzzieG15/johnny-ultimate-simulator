@@ -56,15 +56,17 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       cache.set(file, new Promise((res) => {
         loader.load('./' + file, (g) => {
           const box = new THREE.Box3().setFromObject(g.scene);
-          const rawH = Math.max(1.0, Math.min(8, box.getSize(new THREE.Vector3()).y || 2));
-          res({ scene: g.scene, clips: g.animations || [], rawH });
+          const sz = box.getSize(new THREE.Vector3());
+          const rawH = Math.max(1.0, Math.min(8, sz.y || 2));
+          const topY = Math.max(1.0, Math.min(8, box.max.y || rawH));
+          res({ scene: g.scene, clips: g.animations || [], rawH, topY });
         }, undefined, () => {
           const fb = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
-          fb.position.y = 0.75; const w = new THREE.Group(); w.add(fb); res({ scene: w, clips: [], rawH: 1.5 });
+          fb.position.y = 0.75; const w = new THREE.Group(); w.add(fb); res({ scene: w, clips: [], rawH: 1.5, topY: 1.5 });
         });
       }));
     }
-    return cache.get(file).then(({ scene: orig, clips, rawH }) => ({ mesh: SkeletonUtils.clone(orig), clips, rawH }));
+    return cache.get(file).then(({ scene: orig, clips, rawH, topY }) => ({ mesh: SkeletonUtils.clone(orig), clips, rawH, topY }));
   }
   function getJohnnyTitle(lvl) {
     if (lvl >= 15) return '👑 SUPREME COLOSSAL JOHNNY';
@@ -76,7 +78,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     if (lvl >= 3) return '⭐ SUPER JOHNNY';
     return '⭐ JOHNNY';
   }
-  function makeNameTag(text, colHex) {
+  function makeNameTag(text, colHex, yPos = 2.48) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 96;
     const g = c.getContext('2d');
     g.fillStyle = 'rgba(15,23,42,0.78)'; g.fillRect(16, 12, 480, 72);
@@ -85,7 +87,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     g.fillText(text, 256, 50);
     const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    sp.scale.set(2.05, 0.36, 1); sp.position.y = 2.48;
+    sp.scale.set(2.05, 0.36, 1); sp.position.y = yPos;
     return { sp, tex, c };
   }
   function updateJohnnyRank(f, lvl) {
@@ -171,10 +173,10 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       }
     }
   }
-  function pickClip(clips, keys, fallbackAtk = false) {
+  function pickClip(clips, keys, fallbackAtk = false, allowFallback = true) {
     for (const k of keys) { const found = clips.find((c) => c.name.toLowerCase().includes(k)); if (found) return found; }
     if (fallbackAtk) { const alt = clips.find((c) => !/idle|stand|breath|walk|run|death|die/i.test(c.name)); if (alt) return alt; }
-    return clips[0] || null;
+    return allowFallback ? (clips[0] || null) : null;
   }
   async function spawn(unitId, team, x, z, customSize = null, weaponId = 'none', enemyMult = 1.0) {
     const def = UNITS.find((u) => u.id === unitId) || UNITS[0];
@@ -182,27 +184,32 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const isBoss = !isJohnny && def.id.includes('dragon');
     const targetH = (customSize || def.size || 1.4) * (isBoss ? 1.65 : 1.0);
     const modelFile = isJohnny ? 'Johnny Unleashed.glb' : def.file;
-    const { mesh, clips, rawH } = await loadModel(modelFile);
+    const { mesh, clips, rawH, topY } = await loadModel(modelFile);
     const minSc = isBoss ? 1.75 : 0.45;
     const maxJ = team === 'red' ? 3.0 : 2.95;
     const sc = isJohnny ? Math.min(maxJ, Math.max(0.95, targetH * 0.62)) : Math.min(3.0, Math.max(minSc, (targetH / rawH) * (isBoss ? 1.5 : 1.15)));
     mesh.scale.setScalar(sc); mesh.position.set(x, 0, z); mesh.rotation.y = team === 'blue' ? Math.PI : 0;
     const jCol = team === 'blue' ? state.johnnyColor : 0xff1e4f;
+    const barY = isJohnny ? 2.1 : (topY + 0.35);
     let tag = null;
-    if (isJohnny) { addJohnnyGear(mesh, jCol, team === 'blue' ? state.johnnyMount : 0); tag = makeNameTag(def.id === 'supreme_johnny' ? '👑 SUPREME COLOSSAL JOHNNY' : def.id === 'johnny' ? '🦖 TITAN JOHNNY' : '⭐ JOHNNY', jCol); mesh.add(tag.sp); sfx.play('johnnyEntrance'); }
+    if (isJohnny) { addJohnnyGear(mesh, jCol, team === 'blue' ? state.johnnyMount : 0); tag = makeNameTag(def.id === 'supreme_johnny' ? '👑 SUPREME COLOSSAL JOHNNY' : def.id === 'johnny' ? '🦖 TITAN JOHNNY' : '⭐ JOHNNY', jCol, barY + 0.38); mesh.add(tag.sp); sfx.play('johnnyEntrance'); }
     const wpn = attachWeapon(mesh, weaponId);
     let mixer = null, actions = {};
     if (clips.length) {
       mixer = new THREE.AnimationMixer(mesh);
-      const ic = pickClip(clips, ['idle', 'stand', 'breath']), rc = pickClip(clips, ['run', 'walk', 'move', 'jump', 'fly']), ac = pickClip(clips, ['attack', 'bite', 'punch', 'slash', 'shoot', 'headbutt', 'hit', 'kick'], true);
-      if (ic) actions.idle = mixer.clipAction(ic); if (rc) actions.run = mixer.clipAction(rc); if (ac) actions.atk = mixer.clipAction(ac);
+      const ic = pickClip(clips, ['idle', 'stand', 'breath']);
+      const rc = pickClip(clips, ['run', 'walk', 'move', 'jump', 'fly'], false, !isJohnny);
+      const ac = pickClip(clips, ['attack', 'bite', 'punch', 'slash', 'shoot', 'headbutt', 'hit', 'kick'], true);
+      if (ic) actions.idle = mixer.clipAction(ic);
+      if (rc) actions.run = mixer.clipAction(rc);
+      if (ac) actions.atk = mixer.clipAction(ac);
       if (actions.idle) actions.idle.play();
     }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55 * sc, 0.75 * sc, 24), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x38bdf8 : 0xf43f5e, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; mesh.add(ring);
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
     const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x22c55e : 0xef4444, side: THREE.DoubleSide }));
-    hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = isJohnny ? 2.1 : rawH * 0.3; mesh.add(hpBg);
+    hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = barY; mesh.add(hpBg);
     scene.add(mesh);
     const campScale = (team === 'red' && state.mode === 'campaign') ? (1 + (state.wave - 1) * 0.14 + (state.wave === 15 ? 1.5 : 0)) : 1.0;
     const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult * campScale * (customSize ? 2.0 : 1)));
@@ -343,7 +350,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         vz = perpZ * f.spd * 2.4 * f.dodgeDir;
       } else if (dist > reach) {
         f.moving = true;
-        if (f.mixer && f.curAnim !== 'run' && f.actions.run) { f.actions.run.reset().fadeIn(0.15).play(); f.curAnim = 'run'; }
+        const moveAct = f.actions.run || f.actions.idle;
+        if (f.mixer && f.curAnim !== 'run' && moveAct) { moveAct.reset().fadeIn(0.15).play(); f.curAnim = 'run'; }
         const weave = Math.sin(now * (f.role === 'fast' ? 2.4 : 1.5) + f.strafePhase) * (f.role === 'fast' ? 0.55 : 0.3) * f.strafeDir;
         vx = (dirX + perpX * weave) * f.spd;
         vz = (dirZ + perpZ * weave) * f.spd;
