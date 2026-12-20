@@ -12,20 +12,23 @@ const overlay = document.createElement('div');
 overlay.style.cssText = 'position:fixed;top:26%;left:14px;right:14px;background:rgba(15,23,42,0.95);border:2px solid #facc15;border-radius:16px;padding:16px;text-align:center;color:#facc15;font-weight:900;font-size:18px;z-index:30;display:none;box-shadow:0 0 28px rgba(250,204,21,0.5);';
 document.body.appendChild(overlay);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 180);
-camera.position.set(0, 6.8, 15.5);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+camera.position.set(0, 8.8, 22.5);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
 renderer.shadowMap.enabled = true;
+renderer.domElement.style.touchAction = 'none';
+document.body.style.overscrollBehavior = 'none';
 document.body.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.2, -7); controls.enableDamping = true;
-controls.minDistance = 3.5; controls.maxDistance = 42; controls.maxPolarAngle = Math.PI * 0.46;
+controls.minDistance = 3.5; controls.maxDistance = 48; controls.maxPolarAngle = Math.PI * 0.46;
+const getPortraitBoost = () => (innerWidth < innerHeight ? 1.38 : 1.0);
 const resetCam = (forceRed = null) => {
   spinLeft = 0; manualCamTimer = 0;
   const myTeam = forceRed !== null ? (forceRed ? 'red' : 'blue') : ((appMode === 'pvp' && (pvp.getRole() || spawnTeam) === 'red') || (appMode === 'sandbox' && spawnTeam === 'red') ? 'red' : 'blue');
   const dir = myTeam === 'red' ? -1 : 1;
   const squad = battle.fighters.filter((f) => f.team === myTeam);
-  let cx = 0, cz = 13 * dir, zoom = 1.05;
+  let cx = 0, cz = 13 * dir, zoom = 1.15 * getPortraitBoost();
   if (squad.length) {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.4;
     for (const f of squad) {
@@ -36,15 +39,30 @@ const resetCam = (forceRed = null) => {
     }
     cx = (minX + maxX) * 0.5;
     cz = myTeam === 'red' ? minZ : maxZ;
-    const spread = Math.hypot(maxX - minX, maxZ - minZ);
-    zoom = Math.min(1.6, Math.max(0.95, maxSc / 3.0 + spread * 0.032));
+    const widthX = maxX - minX, depthZ = maxZ - minZ;
+    const baseZoom = Math.max(1.05, maxSc / 2.8 + widthX * 0.065 + depthZ * 0.04);
+    zoom = Math.min(2.1, baseZoom * getPortraitBoost());
   }
   controls.enableDamping = false;
   controls.target.set(cx, 1.2, cz - 14.5 * zoom * dir);
-  camera.position.set(cx, 6.8 * zoom, cz + 10.5 * zoom * dir);
+  camera.position.set(cx, 7.6 * zoom, cz + 12.0 * zoom * dir);
   controls.update();
   controls.enableDamping = true;
 };
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (!battle.state.running && spinLeft <= 0 && appMode !== 'lab') resetCam();
+});
+let audioUnlocked = false;
+const unlockAudio = () => {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  if (sfx.ctx && sfx.ctx.state === 'suspended') sfx.ctx.resume().catch(() => {});
+  if (!sfx.muted && !sfx.musicMuted && sfx.bgm && sfx.bgm.paused) sfx.bgm.play().catch(() => {});
+};
+window.addEventListener('pointerdown', unlockAudio, { passive: true });
 let manualCamTimer = 0, shakeTime = 0, shakeMag = 0, arenaPicked = false, bossCycle = 0, spinUnit = null, spinLeft = 0, waveUpgrades = 0;
 const shake = (mag = 0.24, dur = 0.25) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur); };
 scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
@@ -303,9 +321,10 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
       if (f.isJohnny && f.specTimer > 0.35) shake(0.22, 0.22);
     }
     const cx = Math.max(-18, Math.min(18, (minX + maxX) * 0.5)), cz = Math.max(-22, Math.min(22, (minZ + maxZ) * 0.5));
-    const spread = Math.hypot(maxX - minX, maxZ - minZ);
-    const zoom = Math.min(1.65, Math.max(0.58, maxSc / 3.2 + spread * 0.032));
-    camGoal.set(cx * 0.85, 1.2, cz - 4.2 * zoom * dir); posGoal.set(cx * 0.9, 8.2 * zoom, cz + 9.5 * zoom * dir);
+    const widthX = maxX - minX, depthZ = maxZ - minZ;
+    const rawZoom = Math.max(0.95, maxSc / 2.8 + widthX * 0.068 + depthZ * 0.038);
+    const zoom = Math.min(2.25, rawZoom * getPortraitBoost());
+    camGoal.set(cx * 0.85, 1.2, cz - 5.5 * zoom * dir); posGoal.set(cx * 0.9, 8.8 * zoom, cz + 11.8 * zoom * dir);
     controls.target.lerp(camGoal, dt * 5.5); camera.position.lerp(posGoal, dt * 5.0);
   }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
