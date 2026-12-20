@@ -184,8 +184,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const modelFile = isJohnny ? 'Johnny_Unleashed.glb' : def.file;
     const minSc = isBoss ? 1.75 : 0.45;
     const maxJ = team === 'red' ? 3.0 : 2.95;
-    const sc = isJohnny ? Math.min(maxJ, Math.max(0.95, targetH * 0.62)) : Math.min(3.0, Math.max(minSc, (targetH / rawH) * (isBoss ? 1.5 : 1.15)));
     const { mesh, clips, rawH } = await loadModel(modelFile);
+    const sc = isJohnny ? Math.min(maxJ, Math.max(0.95, targetH * 0.62)) : Math.min(3.0, Math.max(minSc, (targetH / rawH) * (isBoss ? 1.5 : 1.15)));
     mesh.scale.setScalar(sc); mesh.position.set(x, 0, z); mesh.rotation.y = team === 'blue' ? Math.PI : 0;
     const jCol = team === 'blue' ? state.johnnyColor : 0xff1e4f;
     let tag = null;
@@ -298,7 +298,13 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   function update(dt, camera) {
     projectiles.update(dt);
-    for (let i = blasts.length - 1; i >= 0; i--) { const b = blasts[i]; b.life -= dt; if (b.ring) b.m.scale.addScalar(dt * 18); b.m.material.opacity = b.life * 1.4; else b.m.position.addScaledVector(b.v, dt); if (b.life <= 0) { scene.remove(b.m); blasts.splice(i, 1); } }
+    for (let i = blasts.length - 1; i >= 0; i--) {
+      const b = blasts[i];
+      b.life -= dt;
+      if (b.ring) { b.m.scale.addScalar(dt * 18); b.m.material.opacity = b.life * 1.4; }
+      else { b.m.position.addScaledVector(b.v, dt); }
+      if (b.life <= 0) { scene.remove(b.m); blasts.splice(i, 1); }
+    }
     for (let i = ragdolls.length - 1; i >= 0; i--) { const r = ragdolls[i]; r.life -= dt; r.vy -= 22 * dt; r.mesh.position.x += r.vx * dt; r.mesh.position.y = Math.max(0.2, r.mesh.position.y + r.vy * dt); r.mesh.position.z += r.vz * dt; r.mesh.rotation.x += r.rx * dt; r.mesh.rotation.z += r.rz * dt; if (r.life <= 0) { scene.remove(r.mesh); ragdolls.splice(i, 1); } }
     for (const f of fighters) {
       if (f.mixer) f.mixer.update(dt);
@@ -349,7 +355,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         f.cd -= dt;
         if (f.cd <= 0) {
           f.cd = f.isJohnny ? 0.95 : (f.range > 0 ? 1.25 : 1.05); f.lunge = 1.0; f.atkCount++;
-          sfx.play('hit');
+          let hitDmg = f.dmg;
           const isSpecial = f.isJohnny && f.atkCount % 2 === 1;
           if (isSpecial) { triggerJohnnySpecial(f, target); hitDmg = Math.round(hitDmg * 1.45); }
           else if (f.range > 0) { projectiles.fire(f.mesh.position, target.mesh.position, f.wColor); sfx.play('rocket'); }
