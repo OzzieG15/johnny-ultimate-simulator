@@ -357,8 +357,8 @@ const pwrBtn = mkBtn(battleBar, '+60⚡', '#9333ea', () => {
   const cost = getPwrCost();
   if (appMode === 'campaign' && battle.state.coins < cost) { status.textContent = `Need $${cost} for +Power!`; return; }
   if (appMode === 'campaign') battle.state.coins -= cost;
-  waveUpgrades++; battle.state.hpMult += 0.14; battle.state.dmgMult += 0.12;
-  for (const f of battle.fighters) { if (f.team === 'blue') { f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.12); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.12); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; const baseScale = f.baseScale || 1.0; f.sc = Math.min(baseScale * 1.8, f.baseScale * (1 + (f.vetLvl - 1) * 0.05)); f.mesh.scale.setScalar(f.sc); } }
+  waveUpgrades++; battle.state.hpMult += 0.24; battle.state.dmgMult += 0.22;
+  for (const f of battle.fighters) { if (f.team === 'blue') { f.vetLvl += 2; f.maxHp = Math.round(f.maxHp * 1.25); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.25); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; const baseScale = f.baseScale || 1.0; f.sc = Math.min(baseScale * 1.9, f.baseScale * (1 + (f.vetLvl - 1) * 0.06)); f.mesh.scale.setScalar(f.sc); } }
   sfx.play('victory'); shake(0.2, 0.25); updateHud();
   status.textContent = `⚡ Squad Powered Up! (${2 - waveUpgrades} upgrades left this wave)`;
 });
