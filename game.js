@@ -6,6 +6,8 @@ const [{ sfx, TRACKS }, { ARENAS, createArenaManager }, { UNITS, WAVES }, { WEAP
   import('./weapons.js' + t), import('./battle.js' + t), import('./bosslab.js' + t)
 ]);
 const status = document.getElementById('status'), scene = new THREE.Scene();
+const coinPill = document.createElement('span'); coinPill.style.cssText = 'float:right;background:#0f172a;color:#facc15;padding:2px 8px;border-radius:8px;border:1px solid #facc15;font-size:13px;';
+document.querySelector('#hud strong').appendChild(coinPill);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 22, 30);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -72,7 +74,7 @@ dock.style.cssText = 'position:fixed;bottom:12px;left:10px;right:10px;display:fl
 document.body.appendChild(dock);
 const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:6px;'; dock.appendChild(pickRow);
 const unitSel = mkSel(pickRow, [], () => {});
-const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `${w.name} (+${w.cost}🪙)` : w.name })), async (i) => { battle.state.survWeapon = WEAPONS[i].id; if (appMode === 'survival') await battle.startSurvival(true); });
+const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `+${w.cost}🪙 ${w.name}` : w.name })), async (i) => { battle.state.survWeapon = WEAPONS[i].id; if (appMode === 'survival') await battle.startSurvival(true); });
 function saveGame(s) { localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor })); }
 function refreshUnitList() {
   unitSel.innerHTML = '';
@@ -80,21 +82,22 @@ function refreshUnitList() {
     const locked = appMode === 'campaign' && ((u.minWave || 1) > battle.state.wave || (u.locked && !battle.state.unlockedJohnny));
     if (locked && (u.minWave || 1) > battle.state.wave + 2) return;
     const o = document.createElement('option'); o.value = i; o.disabled = locked;
-    o.textContent = locked ? `🔒 ${u.name} (W${u.minWave})` : `${u.name} (${u.cost}🪙)`;
+    o.textContent = locked ? `🔒 W${u.minWave} ${u.name}` : `${u.cost}🪙 ${u.name}`;
     unitSel.appendChild(o);
   });
 }
 function updateHud() {
-  if (appMode === 'lab') return;
   const s = battle.state, w = WAVES[s.wave - 1], reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
+  coinPill.textContent = appMode === 'campaign' ? `${s.coins}🪙` : '∞🪙';
+  if (appMode === 'lab') return;
   dropZone.visible = !s.running && appMode === 'campaign';
   if (!s.running && !arenaPicked && appMode !== 'survival') arenaSel.style.display = 'block';
   nextBtn.textContent = (!s.running && reds === 0 && blues > 0) ? '⏭️ Next Wave!' : '🔄 Reset';
   if (!s.running && appMode === 'campaign') saveGame(s);
   if (appMode === 'survival') status.textContent = `🦖 1vALL SURVIVAL — Wave ${s.survWave} | Enemies Left: ${reds}`;
   else if (appMode === 'sandbox') status.textContent = `🧪 Tap floor to place | 🔵 ${blues} vs 🔴 ${reds}`;
-  else if (!s.running && reds === 0 && blues > 0) status.textContent = `🎉 VICTORY! ${s.coins}🪙 — Tap Next Wave!`;
-  else status.textContent = `🪙 ${s.coins} | ${w.title} | 🔵 ${blues} vs 🔴 ${reds}`;
+  else if (!s.running && reds === 0 && blues > 0) status.textContent = `🎉 VICTORY! Tap Next Wave!`;
+  else status.textContent = `${w.title} | 🔵 ${blues} vs 🔴 ${reds}`;
 }
 const battle = createBattleManager(scene, sfx, updateHud);
 try { Object.assign(battle.state, JSON.parse(localStorage.getItem('johnnySimSave') || '{}')); } catch {}
@@ -121,11 +124,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 const battleBar = document.createElement('div'); battleBar.style.cssText = 'display:flex;gap:6px;'; dock.appendChild(battleBar);
 mkBtn(battleBar, '➕ Place', '#0284c7', () => { const col = (blueCount % 6) - 2.5, row = Math.floor(blueCount / 6) % 4; blueCount++; deployAt(col * 2.7, (appMode === 'sandbox' && spawnTeam === 'red') ? -12 - row * 2.6 : 12 + row * 2.6); });
 mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Place 1 unit first!'; else { arenaSel.style.display = 'none'; shake(0.08, 0.2); } }, '1.4');
-mkBtn(battleBar, '💪 +Power', '#9333ea', () => {
+mkBtn(battleBar, '💪 +Power (60🪙)', '#9333ea', () => {
   if (appMode === 'survival') { for (const f of battle.fighters) if (f.team === 'blue') { f.maxHp = Math.round(f.maxHp * 1.2); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.2); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; } sfx.play('laser'); status.textContent = '💪 Johnny Healed & Powered Up!'; return; }
   if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for +Power!'; return; }
   if (appMode === 'campaign') battle.state.coins -= 60;
-  battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15; saveGame(battle.state); sfx.play('laser');
+  battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15; saveGame(battle.state); updateHud(); sfx.play('laser');
   status.textContent = `💪 Army Powered Up! (HP/DMG x${battle.state.hpMult.toFixed(2)})`;
 });
 const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
