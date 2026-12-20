@@ -39,7 +39,7 @@ export const UNITS = [
   { id: 'goleling_evo', name: 'Goleling Evo [🪨]', file: 'Goleling Evolved.glb', hp: 410, dmg: 42, spd: 2.4, cost: 130, size: 2.25, boss: true, minWave: 9, role: 'tank' },
   { id: 'alpaking_evo', name: 'Alpaking Evo [🦙]', file: 'Alpaking Evolved.glb', hp: 320, dmg: 48, spd: 3.7, cost: 135, size: 2.25, minWave: 10, role: 'fighter' },
   { id: 'alien', name: 'Alien [👽]', file: 'Alien.glb', hp: 195, dmg: 46, spd: 3.8, cost: 90, size: 1.9, minWave: 10, role: 'ranged' },
-  { id: 'alien_alt', name: 'Alien Cmdr [🛸]', file: 'Alien-RRIISQBP7r.glb', hp: 255, dmg: 56, spd: 3.9, cost: 115, size: 2.05, minWave: 10, role: 'ranged' },
+  { id: 'alien_alt', name: 'Alien Cmdr [🛸]', file: 'Alien-RRIIS0BP7r.glb', hp: 255, dmg: 56, spd: 3.9, cost: 115, size: 2.05, minWave: 10, role: 'ranged' },
   { id: 'para', name: 'Parasaurolophus [🦕]', file: 'Parasaurolophus.glb', hp: 320, dmg: 38, spd: 3.2, cost: 110, size: 2.2, minWave: 11, role: 'tank' },
   { id: 'stego', name: 'Stegosaurus [🦕]', file: 'Stegosaurus.glb', hp: 380, dmg: 42, spd: 2.6, cost: 125, size: 2.25, minWave: 11, role: 'tank' },
   { id: 'trike', name: 'Triceratops [🦕]', file: 'Triceratops.glb', hp: 420, dmg: 48, spd: 2.8, cost: 140, size: 2.3, minWave: 11, role: 'tank' },
