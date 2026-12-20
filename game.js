@@ -8,10 +8,9 @@ const [{ sfx, TRACKS }, { ARENAS, createArenaManager }, { UNITS, WAVES }, { WEAP
 const status = document.getElementById('status'), scene = new THREE.Scene();
 const coinPill = document.createElement('span'); coinPill.style.cssText = 'float:right;background:#0f172a;color:#facc15;padding:2px 8px;border-radius:8px;border:1px solid #facc15;font-size:12px;';
 document.querySelector('#hud strong').appendChild(coinPill);
-const champBanner = document.createElement('div');
-champBanner.style.cssText = 'position:fixed;top:36%;left:12px;right:12px;background:rgba(15,23,42,0.92);border:2px solid #facc15;border-radius:16px;padding:16px;text-align:center;color:#facc15;font-weight:900;font-size:20px;z-index:30;display:none;box-shadow:0 0 28px rgba(250,204,21,0.5);';
-champBanner.innerHTML = '🏆 GRAND CHAMPION! 🏆<div style="color:#fff;font-size:13px;margin-top:6px;">💀 Supreme Colossal Johnny Unlocked! +1,500🪙!</div>';
-document.body.appendChild(champBanner);
+const overlay = document.createElement('div');
+overlay.style.cssText = 'position:fixed;top:28%;left:14px;right:14px;background:rgba(15,23,42,0.95);border:2px solid #facc15;border-radius:16px;padding:16px;text-align:center;color:#facc15;font-weight:900;font-size:18px;z-index:30;display:none;box-shadow:0 0 28px rgba(250,204,21,0.5);';
+document.body.appendChild(overlay);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 11, 16);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -44,11 +43,18 @@ const mkSel = (parent, items, fn) => {
   items.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.label || it.name; s.appendChild(o); });
   s.onchange = () => fn(Number(s.value)); parent.appendChild(s); return s;
 };
+const fmtTime = (sec) => sec ? `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s` : '--';
+function showRecords(title = '🏅 PERSONAL BESTS') {
+  const s = battle.state;
+  overlay.innerHTML = `${title}<div style="color:#fff;font-size:13px;line-height:1.7;margin:8px 0;">🏆 Championships Won: <b>${s.champs}</b><br>⏱️ Fastest Campaign Clear: <b>${fmtTime(s.bestTime)}</b><br>🦖 Best 1vAll Survival Wave: <b>Wave ${s.bestSurv}</b><br>🪙 Highest Coins Held: <b>${s.bestCoins}🪙</b></div>`;
+  const ok = mkBtn(overlay, '✖ Close', '#0284c7', () => { overlay.style.display = 'none'; s.champion = false; });
+  ok.style.padding = '8px 18px'; overlay.style.display = 'block';
+}
 const modes = ['campaign', 'survival', 'sandbox', 'lab'];
 const modeLabels = { campaign: '🏆 Campaign', survival: '🦖 Survival', sandbox: '🧪 Sandbox', lab: '🎨 Johnny Lab' };
 const modeBtn = mkBtn(topBar, '🏆 Campaign', '#7c3aed', async () => {
   appMode = modes[(modes.indexOf(appMode) + 1) % modes.length]; modeBtn.textContent = modeLabels[appMode];
-  battle.state.mode = appMode === 'lab' ? 'campaign' : appMode; arenaPicked = false; spinLeft = 0; champBanner.style.display = 'none';
+  battle.state.mode = appMode === 'lab' ? 'campaign' : appMode; battle.state.champion = false; arenaPicked = false; spinLeft = 0; overlay.style.display = 'none';
   teamBtn.style.display = appMode === 'sandbox' ? 'block' : 'none'; bossBtn.style.display = appMode === 'sandbox' ? 'block' : 'none';
   unitSel.style.display = (appMode === 'lab' || appMode === 'survival') ? 'none' : 'block';
   pickRow.style.display = appMode === 'lab' ? 'none' : 'flex'; battleBar.style.display = appMode === 'lab' ? 'none' : 'flex'; labBar.style.display = appMode === 'lab' ? 'flex' : 'none';
@@ -63,7 +69,7 @@ teamBtn.style.display = 'none';
 const bossBtn = mkBtn(topBar, '👑 Boss', '#be123c', async () => { const list = [['johnny', 5.2], ['blue_demon', 3.6], ['yeti_alpha', 3.6], ['mush_king', 3.5], ['dragon_evo', 3.5]]; const [id, sz] = list[bossCycle++ % list.length]; await battle.spawn(id, 'red', 0, -16, sz); status.textContent = '👑 Final Boss Spawned!'; });
 bossBtn.style.display = 'none';
 const gearBtn = mkBtn(topBar, '⚙️', '#334155', () => { drawer.style.display = drawer.style.display === 'none' ? 'flex' : 'none'; arenaSel.style.display = 'block'; }, '0 0 38px');
-const stopBtn = mkBtn(document.body, '🏳️ Stop', '#dc2626', async () => { battle.state.running = false; battle.clearTeam(appMode === 'campaign' ? 'blue' : null); if (appMode === 'survival') { appMode = 'campaign'; modeBtn.textContent = modeLabels.campaign; battle.state.mode = 'campaign'; } unitSel.style.display = 'block'; pickRow.style.display = 'flex'; refreshUnitList(); await battle.loadWave(battle.state.wave); });
+const stopBtn = mkBtn(document.body, '🏳️ Stop', '#dc2626', async () => { battle.state.running = false; battle.state.champion = false; overlay.style.display = 'none'; battle.clearTeam(appMode === 'campaign' ? 'blue' : null); if (appMode === 'survival') { appMode = 'campaign'; modeBtn.textContent = modeLabels.campaign; battle.state.mode = 'campaign'; } unitSel.style.display = 'block'; pickRow.style.display = 'flex'; refreshUnitList(); await battle.loadWave(battle.state.wave); });
 stopBtn.style.cssText = 'position:fixed;bottom:14px;right:14px;padding:9px 14px;border:none;border-radius:10px;background:rgba(220,38,38,0.88);color:#fff;font-weight:800;font-size:13px;z-index:20;display:none;';
 const drawer = document.createElement('div');
 drawer.style.cssText = 'position:fixed;top:106px;left:10px;right:10px;display:none;flex-wrap:wrap;gap:6px;background:rgba(15,23,42,0.94);padding:10px;border-radius:12px;border:1px solid #38bdf8;z-index:25;';
@@ -71,6 +77,7 @@ document.body.appendChild(drawer);
 mkSel(drawer, TRACKS, (i) => sfx.setTrack(i));
 const mBtn = mkBtn(drawer, '🎵 Music On', '#0284c7', () => { mBtn.textContent = sfx.toggleMusic() ? '🎵 Music On' : '🎵 Music Off'; });
 const muteBtn = mkBtn(drawer, '🔊 Sound On', '#475569', () => { sfx.muted = !sfx.muted; if (sfx.muted) sfx.bgm.pause(); else if (!sfx.musicMuted) sfx.bgm.play().catch(() => {}); muteBtn.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound On'; });
+mkBtn(drawer, '🏅 Records', '#eab308', () => { drawer.style.display = 'none'; showRecords(); });
 mkBtn(drawer, '🗑️ Reset Save', '#dc2626', () => { localStorage.removeItem('johnnySimSave'); location.reload(); });
 const dock = document.createElement('div');
 dock.style.cssText = 'position:fixed;bottom:10px;left:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:20;';
@@ -78,7 +85,7 @@ document.body.appendChild(dock);
 const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(pickRow);
 const unitSel = mkSel(pickRow, [], () => {});
 const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `+${w.cost}🪙 ${w.name}` : w.name })), async (i) => { battle.state.survWeapon = WEAPONS[i].id; if (appMode === 'survival') await battle.startSurvival(true); });
-function saveGame(s) { localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount })); }
+function saveGame(s) { localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart })); }
 function refreshUnitList() {
   unitSel.innerHTML = '';
   UNITS.forEach((u, i) => {
@@ -91,18 +98,19 @@ function refreshUnitList() {
 }
 function updateHud() {
   const s = battle.state, w = WAVES[s.wave - 1], reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
-  coinPill.textContent = appMode === 'campaign' ? `${s.coins}🪙` : '∞🪙';
+  const stars = s.champs ? `⭐${s.champs} ` : '';
+  coinPill.textContent = appMode === 'campaign' ? `${stars}${s.coins}🪙` : `${stars}∞🪙`;
   topBar.style.display = s.running ? 'none' : 'flex'; dock.style.display = s.running ? 'none' : 'flex'; stopBtn.style.display = s.running ? 'block' : 'none';
-  champBanner.style.display = s.champion ? 'block' : 'none';
-  if (s.running) drawer.style.display = 'none';
+  if (s.running) { drawer.style.display = 'none'; overlay.style.display = 'none'; }
   if (appMode === 'lab') return;
   unitSel.style.display = appMode === 'survival' ? 'none' : 'block';
   dropZone.visible = !s.running && appMode === 'campaign';
   if (!s.running && !arenaPicked && appMode !== 'survival') arenaSel.style.display = 'block';
-  nextBtn.textContent = s.champion ? '👑 Victory Lap' : s.waveWon ? '⏭️ Next Wave' : '🔄 Reset';
-  if (!s.running && appMode === 'campaign') saveGame(s);
-  if (s.champion) { shake(0.3, 1.0); status.textContent = `🏆 GRAND CHAMPION! (+1,500🪙)`; }
-  else if (appMode === 'survival') status.textContent = `🦖 1vALL SURVIVAL — Wave ${s.survWave} | Enemies Left: ${reds}`;
+  const showChamp = s.champion && !s.running && appMode === 'campaign';
+  nextBtn.textContent = showChamp ? '👑 New Prestige' : s.waveWon ? '⏭️ Next Wave' : '🔄 Reset';
+  if (!s.running) saveGame(s);
+  if (showChamp) { shake(0.3, 1.0); showRecords('🏆 GRAND CHAMPION! 🏆'); status.textContent = `🏆 CHAMPION #${s.champs}! Tap New Prestige!`; }
+  else if (appMode === 'survival') status.textContent = `🦖 1vALL SURVIVAL — Wave ${s.survWave} | Left: ${reds}`;
   else if (appMode === 'sandbox') status.textContent = `🧪 Tap floor to place | 🔵 ${blues} vs 🔴 ${reds}`;
   else if (s.waveWon) status.textContent = `🎉 VICTORY! Tap Next Wave!`;
   else status.textContent = `${w.title} | 🔵 ${blues} vs 🔴 ${reds}`;
@@ -137,12 +145,16 @@ mkBtn(battleBar, '💪 +60🪙', '#9333ea', () => {
   if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for +Power!'; return; }
   if (appMode === 'campaign') battle.state.coins -= 60;
   battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15;
-  for (const f of battle.fighters) if (f.team === 'blue') { f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.15); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.15); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; f.mesh.scale.setScalar(Math.min(f.baseScale * 2.0, f.baseScale * (1 + (f.vetLvl - 1) * 0.07))); }
+  for (const f of battle.fighters) if (f.team === 'blue') { f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.15); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.15); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; f.mesh.scale.setScalar(Math.min(f.baseScale * 1.8, f.baseScale * (1 + (f.vetLvl - 1) * 0.05))); }
   saveGame(battle.state); updateHud(); sfx.play('laser');
   status.textContent = `💪 Healed & Powered Up! (HP/DMG x${battle.state.hpMult.toFixed(2)})`;
 });
 const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
-  blueCount = 0; arenaPicked = false; spinLeft = 0; champBanner.style.display = 'none';
+  blueCount = 0; arenaPicked = false; spinLeft = 0; overlay.style.display = 'none';
+  if (battle.state.champion) {
+    battle.clearTeam(); battle.state.wave = 1; battle.state.coins = 180; battle.state.hpMult = 1.0; battle.state.dmgMult = 1.0; battle.state.champion = false;
+    saveGame(battle.state); refreshUnitList(); await battle.loadWave(1, false); return;
+  }
   const won = battle.state.waveWon;
   const targetWave = won ? Math.min(15, battle.state.wave + 1) : battle.state.wave;
   if (!won) battle.clearTeam(appMode === 'campaign' ? 'blue' : null);
@@ -172,10 +184,10 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     let bx = 0, bz = 0, wSum = 0, maxSc = 1.5;
     for (const f of battle.fighters) maxSc = Math.max(maxSc, f.sc);
     for (const f of focus) { const w = f.isJohnny ? 3 : 1; bx += f.mesh.position.x * w; bz += f.mesh.position.z * w; wSum += w; if (f.isJohnny && f.specTimer > 0.35) shake(0.22, 0.22); }
-    bx = Math.max(-14, Math.min(14, bx / wSum)); bz = Math.max(-16, Math.min(20, bz / wSum));
-    const zoom = Math.min(1.45, Math.max(0.75, maxSc / 3.0));
-    camGoal.set(bx * 0.7, 1.3, bz - 4.5 * zoom); posGoal.set(bx * 0.85, 8.5 * zoom, bz + 9.5 * zoom);
-    controls.target.lerp(camGoal, dt * 2.5); camera.position.lerp(posGoal, dt * 2.2);
+    bx = Math.max(-18, Math.min(18, bx / wSum)); bz = Math.max(-22, Math.min(22, bz / wSum));
+    const zoom = Math.min(1.45, Math.max(0.85, maxSc / 3.0));
+    camGoal.set(bx * 0.85, 1.4, bz - 4.0 * zoom); posGoal.set(bx * 0.9, 9.0 * zoom, bz + 10.5 * zoom);
+    controls.target.lerp(camGoal, dt * 7.0); camera.position.lerp(posGoal, dt * 6.5);
   }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
   if (shakeTime > 0) { shakeTime -= dt; camera.position.x += (Math.random() - 0.5) * shakeMag; camera.position.y += (Math.random() - 0.5) * shakeMag; }
