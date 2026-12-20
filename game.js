@@ -12,7 +12,7 @@ const overlay = document.createElement('div');
 overlay.style.cssText = 'position:fixed;top:20%;left:14px;right:14px;background:rgba(15,23,42,0.95);border:2px solid #facc15;border-radius:16px;padding:16px;text-align:center;color:#facc15;font-weight:900;font-size:18px;z-index:30;display:none;box-shadow:0 0 26px rgba(250,204,21,0.5);';
 document.body.appendChild(overlay);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 380);
-camera.position.set(0, 11.5, 17.5);
+camera.position.set(0, 7.5, 19.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = true;
@@ -20,32 +20,32 @@ renderer.domElement.style.touchAction = 'none';
 document.body.style.overscrollBehavior = 'none';
 document.body.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1.2, -3); controls.enableDamping = true;
-controls.minDistance = 3.5; controls.maxDistance = 42; controls.maxPolarAngle = Math.PI * 0.46;
-const getPortraitBoost = () => (innerWidth < innerHeight ? 1.26 : 1.0);
+controls.target.set(0, 1.3, -2); controls.enableDamping = true;
+controls.minDistance = 3.5; controls.maxDistance = 42; controls.maxPolarAngle = Math.PI * 0.47;
+const getPortraitBoost = () => (innerWidth < innerHeight ? 1.32 : 1.0);
 const resetCam = (forceRed = null) => {
   spinLeft = 0; manualCamTimer = 0;
   const myTeam = forceRed !== null ? (forceRed ? 'red' : 'blue') : ((appMode === 'pvp' && (pvp.getRole() || spawnTeam) === 'red') || (appMode === 'sandbox' && spawnTeam === 'red') ? 'red' : 'blue');
   const dir = myTeam === 'red' ? -1 : 1;
   const squad = battle.fighters.filter((f) => f.team === myTeam);
-  let cx = 0, cz = 8.5 * dir, zoom = 1.05 * getPortraitBoost();
+  let cx = 0, cz = 9.0 * dir, zoom = 1.12 * getPortraitBoost();
   if (squad.length) {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.3;
     for (const f of squad) {
       const p = f.mesh.position;
-      if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+      if (p.x - f.sc < minX) minX = p.x - f.sc; if (p.x + f.sc > maxX) maxX = p.x + f.sc;
       if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
       maxSc = Math.max(maxSc, f.sc);
     }
-    cx = Math.max(-8, Math.min(8, (minX + maxX) * 0.5));
-    cz = myTeam === 'red' ? Math.min(-5, minZ) : Math.max(5, maxZ);
+    cx = Math.max(-7, Math.min(7, (minX + maxX) * 0.5));
+    cz = myTeam === 'red' ? Math.min(-6, minZ) : Math.max(6, maxZ);
     const widthX = maxX - minX, depthZ = maxZ - minZ;
-    const baseZoom = Math.max(0.95, maxSc / 2.9 + widthX * 0.048 + depthZ * 0.03);
-    zoom = Math.min(1.75, baseZoom * getPortraitBoost());
+    const baseZoom = Math.max(1.0, maxSc / 2.8 + widthX * 0.062 + depthZ * 0.032);
+    zoom = Math.min(1.85, baseZoom * getPortraitBoost());
   }
   controls.enableDamping = false;
-  controls.target.set(cx, 1.2, cz - 10.5 * zoom * dir);
-  camera.position.set(cx, 7.2 * zoom, cz + 9.2 * zoom * dir);
+  controls.target.set(cx, 1.3, cz - 11.5 * zoom * dir);
+  camera.position.set(cx, 4.6 * zoom, cz + 10.5 * zoom * dir);
   controls.update();
   controls.enableDamping = true;
 };
@@ -393,7 +393,7 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     const endAngle = spinUnit.team === 'red' ? Math.PI : 0;
     const angle = endAngle + spinLeft;
     controls.target.set(p.x, 1.0 * spinUnit.sc * 0.35, p.z);
-    camera.position.set(p.x + Math.sin(angle) * r, 2.5 * spinUnit.sc * 0.7, p.z + Math.cos(angle) * r);
+    camera.position.set(p.x + Math.sin(angle) * r, 2.2 * spinUnit.sc * 0.7, p.z + Math.cos(angle) * r);
   } else if (manualCamTimer > 0) {
     manualCamTimer -= dt;
   } else if ((battle.state.running || showSurvivors || outOfCoinsPreFight) && battle.fighters.length && appMode !== 'lab') {
@@ -402,7 +402,7 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.2;
     for (const f of battle.fighters) {
       const p = f.mesh.position;
-      const pad = 1.1 * f.sc;
+      const pad = 1.35 * f.sc;
       if (p.x - pad < minX) minX = p.x - pad;
       if (p.x + pad > maxX) maxX = p.x + pad;
       if (p.z - pad < minZ) minZ = p.z - pad;
@@ -410,19 +410,19 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
       maxSc = Math.max(maxSc, f.sc);
       if (battle.state.running && f.isJohnny && f.specTimer > 0.35) shake(0.22, 0.22);
     }
-    const cx = Math.max(-12, Math.min(12, (minX + maxX) * 0.5));
-    const cz = Math.max(-14, Math.min(14, (minZ + maxZ) * 0.5));
-    const widthX = Math.max(6, maxX - minX);
-    const depthZ = Math.max(6, maxZ - minZ);
+    const cx = Math.max(-11, Math.min(11, (minX + maxX) * 0.5));
+    const cz = Math.max(-13, Math.min(13, (minZ + maxZ) * 0.5));
+    const widthX = Math.max(8, maxX - minX);
+    const depthZ = Math.max(7, maxZ - minZ);
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov * 0.5) * camera.aspect);
-    const fitWidthDist = (widthX * 0.62) / Math.tan(hFov * 0.5);
-    const fitDepthDist = (depthZ * 0.68) / Math.tan(vFov * 0.5);
-    const minHeroDist = showSurvivors ? 7.5 + maxSc * 2.2 : 9.5 + maxSc * 2.4;
-    const dist = Math.max(minHeroDist, Math.min(28, Math.max(fitWidthDist, fitDepthDist)));
-    const camY = Math.max(5.2, dist * 0.56 + maxSc * 0.35);
-    const camZOffset = dist * 0.88 * dir;
-    camGoal.set(cx, 1.0 + maxSc * 0.3, cz);
+    const fitWidthDist = (widthX * 0.85) / Math.tan(hFov * 0.5);
+    const fitDepthDist = (depthZ * 0.65) / Math.tan(vFov * 0.5);
+    const minHeroDist = showSurvivors ? 8.5 + maxSc * 2.2 : 11.5 + maxSc * 2.4;
+    const dist = Math.max(minHeroDist, Math.min(32, Math.max(fitWidthDist, fitDepthDist)));
+    const camY = Math.max(3.8, dist * 0.36 + maxSc * 0.3);
+    const camZOffset = dist * 0.94 * dir;
+    camGoal.set(cx, 1.1 + maxSc * 0.32, cz);
     posGoal.set(cx, camY, cz + camZOffset);
     controls.target.lerp(camGoal, dt * 5.0);
     camera.position.lerp(posGoal, dt * 4.5);
