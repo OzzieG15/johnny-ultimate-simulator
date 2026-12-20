@@ -30,13 +30,13 @@ export const UNITS = [
   { id: 'ninja', name: 'Ninja [⚡]', file: 'Ninja.glb', hp: 135, dmg: 38, spd: 4.9, cost: 70, size: 1.75, minWave: 7, role: 'fast' },
   { id: 'ninja_alt', name: 'Shadow Ninja [⚡]', file: 'Ninja-xGYmeDpfTu.glb', hp: 165, dmg: 45, spd: 5.1, cost: 85, size: 1.85, minWave: 7, role: 'fast' },
   { id: 'wizard', name: 'Wizard [🔮]', file: 'Wizard.glb', hp: 130, dmg: 42, spd: 3.1, cost: 75, size: 1.8, minWave: 7, role: 'ranged' },
-  { id: 'johnny', name: '👑 Colossal Johnny [👑]', file: 'Johnny Unleashed.glb', hp: 1350, dmg: 140, spd: 3.9, cost: 450, size: 3.9, boss: true, minWave: 8, role: 'fighter' },
+  { id: 'johnny', name: '👑 Colossal Johnny [👑]', file: 'Johnny Unleashed.glb', hp: 1450, dmg: 155, spd: 3.9, cost: 450, size: 3.9, boss: true, minWave: 8, role: 'fighter' },
   { id: 'orc', name: 'Orc [⚔️]', file: 'Orc.glb', hp: 200, dmg: 32, spd: 3.1, cost: 80, size: 1.95, minWave: 8, role: 'fighter' },
   { id: 'orc_enemy', name: 'Orc Berserker [⚔️]', file: 'Orc Enemy.glb', hp: 220, dmg: 37, spd: 3.2, cost: 90, size: 2.0, minWave: 8, role: 'fighter' },
   { id: 'goleling', name: 'Goleling [🛡️]', file: 'Goleling.glb', hp: 270, dmg: 28, spd: 2.3, cost: 85, size: 1.95, minWave: 8, role: 'tank' },
   { id: 'alpaking', name: 'Alpaking [⚔️]', file: 'Alpaking.glb', hp: 210, dmg: 34, spd: 3.5, cost: 90, size: 1.95, minWave: 9, role: 'fighter' },
   { id: 'monkroose', name: 'Monkroose [⚔️]', file: 'Monkroose.glb', hp: 250, dmg: 40, spd: 3.6, cost: 105, size: 2.0, minWave: 9, role: 'fighter' },
-  { id: 'goleling_evo', name: 'Goleling Evo [🛡️]', file: 'Goleling Evolved.glb', hp: 410, dmg: 42, spd: 2.4, cost: 130, size: 2.25, minWave: 9, role: 'tank' },
+  { id: 'goleling_evo', name: 'Goleling Evo [🛡️]', file: 'Goleling Evolved.glb', hp: 410, dmg: 42, spd: 2.4, cost: 130, size: 2.25, boss: true, minWave: 9, role: 'tank' },
   { id: 'alpaking_evo', name: 'Alpaking Evo [⚔️]', file: 'Alpaking Evolved.glb', hp: 320, dmg: 48, spd: 3.7, cost: 135, size: 2.25, minWave: 10, role: 'fighter' },
   { id: 'alien', name: 'Alien [🔮]', file: 'Alien.glb', hp: 195, dmg: 40, spd: 3.8, cost: 90, size: 1.9, minWave: 10, role: 'ranged' },
   { id: 'alien_alt', name: 'Alien Cmdr [🔮]', file: 'Alien-RRliSQBP7r.glb', hp: 255, dmg: 50, spd: 3.9, cost: 115, size: 2.05, minWave: 10, role: 'ranged' },
@@ -44,15 +44,15 @@ export const UNITS = [
   { id: 'stego', name: 'Stegosaurus [🛡️]', file: 'Stegosaurus.glb', hp: 380, dmg: 42, spd: 2.6, cost: 125, size: 2.25, minWave: 11, role: 'tank' },
   { id: 'trike', name: 'Triceratops [🛡️]', file: 'Triceratops.glb', hp: 420, dmg: 48, spd: 2.8, cost: 140, size: 2.3, minWave: 11, role: 'tank' },
   { id: 'apato', name: 'Apatosaurus [🛡️]', file: 'Apatosaurus.glb', hp: 540, dmg: 50, spd: 2.2, cost: 165, size: 2.55, minWave: 12, role: 'tank' },
-  { id: 'trex', name: 'T-Rex [⚔️]', file: 'T-Rex.glb', hp: 460, dmg: 68, spd: 3.4, cost: 180, size: 2.5, minWave: 12, role: 'fighter' },
+  { id: 'trex', name: 'T-Rex [⚔️]', file: 'T-Rex.glb', hp: 460, dmg: 68, spd: 3.4, cost: 180, size: 2.5, boss: true, minWave: 12, role: 'fighter' },
   { id: 'demon', name: 'Demon [⚔️]', file: 'Demon.glb', hp: 360, dmg: 56, spd: 3.5, cost: 150, size: 2.2, minWave: 12, role: 'fighter' },
-  { id: 'demon_alt', name: 'Arch Demon [⚔️]', file: 'Demon-LnfIziKv4o.glb', hp: 440, dmg: 70, spd: 3.6, cost: 185, size: 2.35, minWave: 13, role: 'fighter' },
+  { id: 'demon_alt', name: 'Arch Demon [⚔️]', file: 'Demon-LnfIziKv4o.glb', hp: 440, dmg: 70, spd: 3.6, cost: 185, size: 2.35, boss: true, minWave: 13, role: 'fighter' },
   { id: 'yeti', name: 'Yeti [🛡️]', file: 'Yeti.glb', hp: 430, dmg: 56, spd: 2.9, cost: 160, size: 2.35, minWave: 13, role: 'tank' },
   { id: 'dragon', name: 'Dragon [🔮]', file: 'Dragon.glb', hp: 420, dmg: 66, spd: 3.9, cost: 175, size: 2.4, minWave: 13, role: 'ranged' },
-  { id: 'dragon_evo', name: 'Dragon Evolved [🔮]', file: 'Dragon Evolved.glb', hp: 580, dmg: 88, spd: 4.1, cost: 240, size: 2.65, minWave: 14, role: 'ranged' },
-  { id: 'mush_king', name: 'Mushroom King [👑]', file: 'Mushroom King.glb', hp: 580, dmg: 65, spd: 2.6, cost: 210, size: 2.5, boss: true, minWave: 14, role: 'tank' },
-  { id: 'yeti_alpha', name: 'Alpha Yeti [👑]', file: 'Yeti-ceRHrn8HHE.glb', hp: 680, dmg: 82, spd: 3.1, cost: 250, size: 2.65, boss: true, minWave: 14, role: 'tank' },
-  { id: 'blue_demon', name: 'Blue Demon [👑]', file: 'Blue Demon.glb', hp: 700, dmg: 88, spd: 3.4, cost: 260, size: 2.65, boss: true, minWave: 15, role: 'fighter' }
+  { id: 'dragon_evo', name: 'Dragon Evolved [🔮]', file: 'Dragon Evolved.glb', hp: 680, dmg: 95, spd: 4.1, cost: 240, size: 2.9, boss: true, minWave: 14, role: 'ranged' },
+  { id: 'mush_king', name: 'Mushroom King [👑]', file: 'Mushroom King.glb', hp: 650, dmg: 72, spd: 2.6, cost: 210, size: 2.7, boss: true, minWave: 14, role: 'tank' },
+  { id: 'yeti_alpha', name: 'Alpha Yeti [👑]', file: 'Yeti-ceRHrn8HHE.glb', hp: 760, dmg: 90, spd: 3.1, cost: 250, size: 2.85, boss: true, minWave: 14, role: 'tank' },
+  { id: 'blue_demon', name: 'Blue Demon [👑]', file: 'Blue Demon.glb', hp: 820, dmg: 98, spd: 3.4, cost: 260, size: 2.9, boss: true, minWave: 15, role: 'fighter' }
 ];
 export const WAVES = [
   { wave: 1, title: 'Wave 1: Blob Swarm', coins: 75, enemies: [['pink_blob', 4], ['green_blob', 3]] },
@@ -69,5 +69,5 @@ export const WAVES = [
   { wave: 12, title: 'Wave 12: Star Invaders', coins: 380, enemies: [['alien', 4], ['alien_alt', 3], ['hywirl', 4], ['squidle', 4]] },
   { wave: 13, title: 'Wave 13: Apex Titans', coins: 440, enemies: [['trex', 2], ['apato', 2], ['goleling_evo', 3], ['alpaking_evo', 3]] },
   { wave: 14, title: 'Wave 14: Dragon Legion', coins: 520, enemies: [['dragon', 3], ['dragon_evo', 2], ['demon_alt', 3], ['ninja_alt', 4]] },
-  { wave: 15, title: 'FINAL BOSS: Colossal Johnny Unleashed', coins: 1000, enemies: [['johnny', 1, 4.6], ['dragon_evo', 2], ['yeti_alpha', 1], ['blue_demon', 1]] }
+  { wave: 15, title: 'FINAL BOSS: All-Boss Kaiju Gauntlet!', coins: 1500, enemies: [['johnny', 1, 4.6], ['blue_demon', 1, 3.2], ['yeti_alpha', 1, 3.2], ['mush_king', 1, 3.1], ['dragon_evo', 2, 3.1], ['demon_alt', 1, 2.9]] }
 ];
