@@ -6,7 +6,7 @@ import { attachWeapon, createProjectileSystem } from './weapons.js';
 export function createBattleManager(scene, sfx, onState) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
-  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x00f0ff, johnnyMount: 0, survWeapon: 'none', waveWon: false, champion: false };
+  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x00f0ff, johnnyMount: 0, survWeapon: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 180, bestTime: 0, runStart: Date.now() };
   function loadModel(file) {
     if (!cache.has(file)) {
       cache.set(file, new Promise((res) => {
@@ -88,7 +88,7 @@ export function createBattleManager(scene, sfx, onState) {
   }
   function triggerJohnnySpecial(f, target) {
     const move = f.specCount % 4, col = f.jCol; f.specCount++; f.specAnim = move + 1; f.specTimer = 0.55;
-    f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.015));
+    f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.01));
     const jp = f.hp / f.maxHp; f.hpFill.scale.x = jp; f.hpFill.position.x = -(1 - jp) * 0.52;
     if (move === 0) {
       sfx.play('atomic');
@@ -156,9 +156,9 @@ export function createBattleManager(scene, sfx, onState) {
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
     const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x22c55e : 0xef4444, side: THREE.DoubleSide }));
     hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = isJohnny ? 2.1 : rawH + 0.3; mesh.add(hpBg); scene.add(mesh);
-    const bossBoost = (team === 'red' && state.wave === 15) ? 2.6 : 1.0;
-    const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult * bossBoost) * (customSize ? 2.2 : 1));
-    const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult * (state.wave === 15 ? 1.55 : 1)));
+    const campScale = (team === 'red' && state.mode === 'campaign') ? (1 + (state.wave - 1) * 0.14 + (state.wave === 15 ? 1.5 : 0)) : 1.0;
+    const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult * campScale) * (customSize ? 2.0 : 1));
+    const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult * (1 + (campScale - 1) * 0.6)));
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : def.id === 'supreme_johnny' ? 15 : 1;
     const fObj = { id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd * 0.78, sc: targetH, cd: 0, boss: isBoss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
     if (isJohnny) updateJohnnyRank(fObj, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
@@ -170,19 +170,20 @@ export function createBattleManager(scene, sfx, onState) {
       if (f.team !== 'blue') continue;
       const col = (idx % 6) - 2.5, row = Math.floor(idx / 6); idx++; f.vetLvl++;
       f.mesh.position.set(col * 2.6, 0, 11 + row * 2.5); f.mesh.rotation.set(0, Math.PI, 0);
-      f.mesh.scale.setScalar(Math.min(f.baseScale * 2.0, f.baseScale * (1 + (f.vetLvl - 1) * 0.07)));
-      f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.4));
+      f.mesh.scale.setScalar(Math.min(f.baseScale * 1.6, f.baseScale * (1 + (f.vetLvl - 1) * 0.04)));
+      f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.15));
       const pct = f.hp / f.maxHp; f.hpFill.scale.x = pct; f.hpFill.position.x = -(1 - pct) * 0.52;
     }
   }
   function clearTeam(team = null) {
-    if (team === 'blue' && !state.running && state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 160 + (state.wave - 1) * 35);
+    if (team === 'blue' && !state.running && state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 140 + (state.wave - 1) * 20);
     for (let i = fighters.length - 1; i >= 0; i--) { if (!team || fighters[i].team === team) { scene.remove(fighters[i].mesh); fighters.splice(i, 1); } }
     onState(state, fighters);
   }
   async function loadWave(wNum, keepBlues = false) {
     state.wave = Math.max(1, Math.min(15, wNum)); state.running = false; state.waveWon = false; state.champion = false;
-    const minBudget = 160 + (state.wave - 1) * 35;
+    if (state.wave === 1 && !keepBlues) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 180; state.hpMult = 1.0; state.dmgMult = 1.0; } }
+    const minBudget = 140 + (state.wave - 1) * 20;
     if (state.coins < minBudget) state.coins = minBudget;
     state.waveStartCoins = state.coins;
     if (keepBlues) regroupBlues();
@@ -191,29 +192,29 @@ export function createBattleManager(scene, sfx, onState) {
     for (const [uid, count, sz] of w.enemies) {
       for (let c = 0; c < count; c++) {
         const col = (idx % 6) - 2.5, row = Math.floor(idx / 6);
-        const wpn = state.wave >= 8 && idx % 4 === 0 ? 'plasma' : state.wave >= 5 && idx % 5 === 0 ? 'rockets' : 'none';
+        const wpn = state.wave >= 7 && idx % 3 === 0 ? 'plasma' : state.wave >= 4 && idx % 4 === 0 ? 'rockets' : 'none';
         jobs.push(spawn(uid, 'red', col * 2.6 + (Math.random() - 0.5), -14 - row * 2.5, sz || null, wpn)); idx++;
       }
     }
     await Promise.all(jobs); onState(state, fighters);
   }
   async function startSurvival(reset = true) {
-    state.mode = 'survival'; state.running = false;
+    state.mode = 'survival'; state.running = false; state.champion = false;
     if (reset) { state.survWave = 1; clearTeam(); await spawn('titan_johnny', 'blue', 0, 2, null, state.survWeapon); }
     else {
       clearTeam('red');
       for (const f of fighters) if (f.team === 'blue') {
-        f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.08); f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.25)); f.dmg = Math.round(f.dmg * 1.08);
-        f.mesh.scale.setScalar(Math.min(f.baseScale * 2.0, f.baseScale * (1 + (f.vetLvl - 1) * 0.06)));
+        f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.06); f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.2)); f.dmg = Math.round(f.dmg * 1.06);
+        f.mesh.scale.setScalar(Math.min(f.baseScale * 1.8, f.baseScale * (1 + (f.vetLvl - 1) * 0.05)));
         const pct = f.hp / f.maxHp; f.hpFill.scale.x = pct; f.hpFill.position.x = -(1 - pct) * 0.52;
         if (f.isJohnny) updateJohnnyRank(f, state.survWave);
       }
     }
-    const jobs = [], eMult = 1 + (state.survWave - 1) * 0.14;
-    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -18, 3.2, 'plasma', eMult));
-    const count = 8 + state.survWave * 4;
+    const jobs = [], eMult = 1 + (state.survWave - 1) * 0.18;
+    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -18, 3.4, 'plasma', eMult));
+    const count = 9 + state.survWave * 4;
     const pool = UNITS.filter((u) => !u.boss && !u.file.includes('Johnny') && u.minWave <= Math.min(14, state.survWave * 2));
-    for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 18, Math.sin(ang) * 18, null, i % 6 === 0 ? 'rockets' : 'none', eMult)); }
+    for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 18, Math.sin(ang) * 18, null, i % 5 === 0 ? 'rockets' : 'none', eMult)); }
     await Promise.all(jobs); state.running = true; onState(state, fighters);
   }
   function startBattle() {
@@ -273,9 +274,17 @@ export function createBattleManager(scene, sfx, onState) {
       for (const f of fighters) { f.moving = false; if (f.mixer && f.actions.idle) { f.actions[f.curAnim]?.fadeOut(0.15); f.actions.idle.reset().fadeIn(0.15).play(); f.curAnim = 'idle'; } }
       if (blues > 0) {
         sfx.play('victory');
-        if (state.mode === 'survival') { state.survWave++; setTimeout(() => startSurvival(false), 1600); }
-        else if (state.mode === 'campaign') { state.waveWon = true; state.coins += WAVES[state.wave - 1].coins; if (state.wave === 15) { state.unlockedJohnny = true; state.champion = true; launchFireworks(); } }
-      } else if (state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 160 + (state.wave - 1) * 35);
+        if (state.mode === 'survival') { state.survWave++; state.bestSurv = Math.max(state.bestSurv, state.survWave); setTimeout(() => startSurvival(false), 1600); }
+        else if (state.mode === 'campaign') {
+          state.waveWon = true; state.coins += WAVES[state.wave - 1].coins; state.bestCoins = Math.max(state.bestCoins, state.coins);
+          if (state.wave === 15) {
+            state.unlockedJohnny = true; state.champion = true; state.champs++;
+            const elapsed = Math.round((Date.now() - (state.runStart || Date.now())) / 1000);
+            if (elapsed > 5 && (!state.bestTime || elapsed < state.bestTime)) state.bestTime = elapsed;
+            launchFireworks();
+          }
+        }
+      } else if (state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 140 + (state.wave - 1) * 20);
       onState(state, fighters);
     }
   }
