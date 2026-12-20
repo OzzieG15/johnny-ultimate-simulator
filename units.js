@@ -52,7 +52,8 @@ export const UNITS = [
   { id: 'dragon_evo', name: 'Dragon Evolved [🔮]', file: 'Dragon Evolved.glb', hp: 680, dmg: 95, spd: 4.1, cost: 240, size: 2.9, boss: true, minWave: 14, role: 'ranged' },
   { id: 'mush_king', name: 'Mushroom King [👑]', file: 'Mushroom King.glb', hp: 650, dmg: 72, spd: 2.6, cost: 210, size: 2.7, boss: true, minWave: 14, role: 'tank' },
   { id: 'yeti_alpha', name: 'Alpha Yeti [👑]', file: 'Yeti-ceRHrn8HHE.glb', hp: 760, dmg: 90, spd: 3.1, cost: 250, size: 2.85, boss: true, minWave: 14, role: 'tank' },
-  { id: 'blue_demon', name: 'Blue Demon [👑]', file: 'Blue Demon.glb', hp: 820, dmg: 98, spd: 3.4, cost: 260, size: 2.9, boss: true, minWave: 15, role: 'fighter' }
+  { id: 'blue_demon', name: 'Blue Demon [👑]', file: 'Blue Demon.glb', hp: 820, dmg: 98, spd: 3.4, cost: 260, size: 2.9, boss: true, minWave: 15, role: 'fighter' },
+  { id: 'supreme_johnny', name: '💀 Supreme Colossal Johnny [👑]', file: 'Johnny Unleashed.glb', hp: 2400, dmg: 240, spd: 4.1, cost: 600, size: 4.6, boss: true, locked: true, minWave: 15, role: 'fighter' }
 ];
 export const WAVES = [
   { wave: 1, title: 'Wave 1: Blob Swarm', coins: 75, enemies: [['pink_blob', 4], ['green_blob', 3]] },
@@ -69,5 +70,5 @@ export const WAVES = [
   { wave: 12, title: 'Wave 12: Star Invaders', coins: 380, enemies: [['alien', 4], ['alien_alt', 3], ['hywirl', 4], ['squidle', 4]] },
   { wave: 13, title: 'Wave 13: Apex Titans', coins: 440, enemies: [['trex', 2], ['apato', 2], ['goleling_evo', 3], ['alpaking_evo', 3]] },
   { wave: 14, title: 'Wave 14: Dragon Legion', coins: 520, enemies: [['dragon', 3], ['dragon_evo', 2], ['demon_alt', 3], ['ninja_alt', 4]] },
-  { wave: 15, title: 'FINAL BOSS: All-Boss Kaiju Gauntlet!', coins: 1500, enemies: [['johnny', 1, 4.6], ['blue_demon', 1, 3.2], ['yeti_alpha', 1, 3.2], ['mush_king', 1, 3.1], ['dragon_evo', 2, 3.1], ['demon_alt', 1, 2.9]] }
+  { wave: 15, title: 'FINAL BOSS: All-Boss Kaiju Gauntlet!', coins: 1500, enemies: [['johnny', 1, 5.8], ['blue_demon', 1, 3.6], ['yeti_alpha', 1, 3.6], ['mush_king', 1, 3.5], ['dragon_evo', 2, 3.5], ['demon_alt', 1, 3.4]] }
 ];
