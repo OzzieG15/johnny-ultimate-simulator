@@ -17,7 +17,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.2, 6); controls.enableDamping = true;
 controls.minDistance = 4.5; controls.maxDistance = 42; controls.maxPolarAngle = Math.PI * 0.46;
 let manualCamTimer = 0, shakeTime = 0, shakeMag = 0, arenaPicked = false, bossCycle = 0, spinUnit = null, spinAngle = 0, spinLeft = 0;
-const shake = (mag = 0.09, dur = 0.18) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur); };
+const shake = (mag = 0.24, dur = 0.25) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur); };
 controls.addEventListener('start', () => { manualCamTimer = 4.0; spinLeft = 0; });
 scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
 const dirLight = new THREE.DirectionalLight(0xffffff, 2.8);
@@ -31,7 +31,7 @@ topBar.style.cssText = 'position:fixed;top:64px;left:10px;right:10px;display:fle
 document.body.appendChild(topBar);
 const mkBtn = (parent, txt, bg, fn, flex = '1') => {
   const b = document.createElement('button'); b.textContent = txt;
-  b.style.cssText = `flex:${flex};min-width:0;padding:8px 5px;border:none;border-radius:10px;background:${bg};color:#fff;font-weight:800;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer`;
+  b.style.cssText = `flex:${flex};min-width:0;padding:8px 4px;border:none;border-radius:10px;background:${bg};color:#fff;font-weight:800;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer`;
   b.onclick = fn; parent.appendChild(b); return b;
 };
 const mkSel = (parent, items, fn) => {
@@ -59,7 +59,7 @@ teamBtn.style.display = 'none';
 const bossBtn = mkBtn(topBar, '👑 Boss', '#be123c', async () => { const list = [['johnny', 3.6], ['blue_demon', 2.8], ['yeti_alpha', 2.8], ['mush_king', 2.7]]; const [id, sz] = list[bossCycle++ % list.length]; await battle.spawn(id, 'red', 0, -16, sz); status.textContent = '👑 Final Boss Spawned!'; });
 bossBtn.style.display = 'none';
 const gearBtn = mkBtn(topBar, '⚙️', '#334155', () => { drawer.style.display = drawer.style.display === 'none' ? 'flex' : 'none'; arenaSel.style.display = 'block'; }, '0 0 38px');
-const stopBtn = mkBtn(document.body, '🏳️ Stop', '#dc2626', async () => { battle.state.running = false; battle.clearTeam(appMode === 'campaign' ? 'blue' : null); if (appMode === 'survival') { appMode = 'campaign'; modeBtn.textContent = modeLabels.campaign; battle.state.mode = 'campaign'; } refreshUnitList(); await battle.loadWave(battle.state.wave); });
+const stopBtn = mkBtn(document.body, '🏳️ Stop', '#dc2626', async () => { battle.state.running = false; battle.clearTeam(appMode === 'campaign' ? 'blue' : null); if (appMode === 'survival') { appMode = 'campaign'; modeBtn.textContent = modeLabels.campaign; battle.state.mode = 'campaign'; } unitSel.style.display = 'block'; pickRow.style.display = 'flex'; refreshUnitList(); await battle.loadWave(battle.state.wave); });
 stopBtn.style.cssText = 'position:fixed;bottom:14px;right:14px;padding:9px 14px;border:none;border-radius:10px;background:rgba(220,38,38,0.88);color:#fff;font-weight:800;font-size:13px;z-index:20;display:none;';
 const drawer = document.createElement('div');
 drawer.style.cssText = 'position:fixed;top:106px;left:10px;right:10px;display:none;flex-wrap:wrap;gap:6px;background:rgba(15,23,42,0.94);padding:10px;border-radius:12px;border:1px solid #38bdf8;z-index:25;';
@@ -91,6 +91,7 @@ function updateHud() {
   topBar.style.display = s.running ? 'none' : 'flex'; dock.style.display = s.running ? 'none' : 'flex'; stopBtn.style.display = s.running ? 'block' : 'none';
   if (s.running) drawer.style.display = 'none';
   if (appMode === 'lab') return;
+  unitSel.style.display = appMode === 'survival' ? 'none' : 'block';
   dropZone.visible = !s.running && appMode === 'campaign';
   if (!s.running && !arenaPicked && appMode !== 'survival') arenaSel.style.display = 'block';
   nextBtn.textContent = s.waveWon ? '⏭️ Next Wave' : '🔄 Reset';
@@ -125,15 +126,15 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 const battleBar = document.createElement('div'); battleBar.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(battleBar);
 mkBtn(battleBar, '➕ Place', '#0284c7', () => { const col = (blueCount % 6) - 2.5, row = Math.floor(blueCount / 6) % 4; blueCount++; deployAt(col * 2.7, (appMode === 'sandbox' && spawnTeam === 'red') ? -12 - row * 2.6 : 12 + row * 2.6); });
-mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Place 1 unit first!'; else { spinLeft = 0; manualCamTimer = 0; arenaSel.style.display = 'none'; shake(0.08, 0.2); } }, '1.25');
-mkBtn(battleBar, '💪 +Power (60🪙)', '#9333ea', () => {
+mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Place 1 unit first!'; else { spinLeft = 0; manualCamTimer = 0; arenaSel.style.display = 'none'; shake(0.22, 0.25); } }, '1.2');
+mkBtn(battleBar, '💪 +60🪙', '#9333ea', () => {
   if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for +Power!'; return; }
   if (appMode === 'campaign') battle.state.coins -= 60;
   battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15;
   for (const f of battle.fighters) if (f.team === 'blue') { f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.15); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.15); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; f.mesh.scale.setScalar(Math.min(f.baseScale * 2.0, f.baseScale * (1 + (f.vetLvl - 1) * 0.07))); }
   saveGame(battle.state); updateHud(); sfx.play('laser');
   status.textContent = `💪 Healed & Powered Up! (HP/DMG x${battle.state.hpMult.toFixed(2)})`;
-}, '1.25');
+});
 const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   blueCount = 0; arenaPicked = false; spinLeft = 0;
   const won = battle.state.waveWon;
@@ -144,10 +145,10 @@ const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
 const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;'; dock.appendChild(labBar);
 mkBtn(labBar, '🎨 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(), found = ARMORS.find((a) => a.name === label); battle.state.johnnyColor = (found && found.hex) || 0x00f0ff; saveGame(battle.state); status.textContent = label + ' (Active in Battle!)'; });
 mkBtn(labBar, '🎒 Back-Mount', '#8b5cf6', () => status.textContent = bossLab.cycleMount());
-mkBtn(labBar, '🔥 Atomic', '#2563eb', () => { bossLab.triggerUltimate('atomic'); shake(0.1, 0.25); });
-mkBtn(labBar, '☄️ Meteor', '#ea580c', () => { bossLab.triggerUltimate('meteor'); shake(0.12, 0.25); });
-mkBtn(labBar, '💥 Stomp', '#7c3aed', () => { bossLab.triggerUltimate('stomp'); shake(0.14, 0.25); });
-mkBtn(labBar, '⚡ Omega', '#4f46e5', () => { bossLab.triggerUltimate('omega'); shake(0.1, 0.25); });
+mkBtn(labBar, '🔥 Atomic', '#2563eb', () => { bossLab.triggerUltimate('atomic'); shake(0.25, 0.3); });
+mkBtn(labBar, '☄️ Meteor', '#ea580c', () => { bossLab.triggerUltimate('meteor'); shake(0.28, 0.3); });
+mkBtn(labBar, '💥 Stomp', '#7c3aed', () => { bossLab.triggerUltimate('stomp'); shake(0.32, 0.3); });
+mkBtn(labBar, '⚡ Omega', '#4f46e5', () => { bossLab.triggerUltimate('omega'); shake(0.25, 0.3); });
 battle.loadWave(battle.state.wave);
 const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new THREE.Vector3();
 (function animate() {
@@ -163,7 +164,7 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     const blues = battle.fighters.filter((f) => f.team === 'blue');
     const focus = blues.length ? blues : battle.fighters;
     let bx = 0, bz = 0, wSum = 0;
-    for (const f of focus) { const w = f.isJohnny ? 3 : 1; bx += f.mesh.position.x * w; bz += f.mesh.position.z * w; wSum += w; if (f.isJohnny && f.atkCount % 2 === 0 && f.lunge > 0.85) shake(0.08, 0.16); }
+    for (const f of focus) { const w = f.isJohnny ? 3 : 1; bx += f.mesh.position.x * w; bz += f.mesh.position.z * w; wSum += w; if (f.isJohnny && f.specTimer > 0.35) shake(0.22, 0.22); }
     bx = Math.max(-14, Math.min(14, bx / wSum)); bz = Math.max(-16, Math.min(20, bz / wSum));
     camGoal.set(bx * 0.7, 1.4, bz - 5.5); posGoal.set(bx * 0.85, 13.5, bz + 14.5);
     controls.target.lerp(camGoal, dt * 2.5); camera.position.lerp(posGoal, dt * 2.2);
