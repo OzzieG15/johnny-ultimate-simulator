@@ -6,7 +6,7 @@ import { WEAPONS, attachWeapon, createProjectileSystem } from './weapons.js';
 export function createBattleManager(scene, sfx, onState, obstacles = []) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
-  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x0f0f0f, johnnyMount: 0, survivalWpn: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 180, bestTime: 0, runStart: Date.now(), finisher: null };
+  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 200, waveStartCoins: 200, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x0f0f0f, johnnyMount: 0, survivalWpn: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 200, bestTime: 0, runStart: Date.now(), finisher: null };
   function getFormSlot(idx, total, isRed, scaleBoost = 1.0) {
     const s = Math.max(1.0, Math.min(2.1, scaleBoost));
     const cols = s > 1.45 ? 4 : 5;
@@ -137,11 +137,11 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const baseArmor = f.armorMult || 1.0;
     const growthRatio = Math.max(1.0, f.sc / Math.max(0.4, f.baseScale || f.sc));
     const sizeBonus = Math.max(0, (f.sc - 1.0) * 0.16) + (growthRatio - 1.0) * 0.35;
-    return Math.max(0.45, baseArmor - sizeBonus);
+    return Math.max(0.42, baseArmor - sizeBonus);
   }
-  function getEffectiveDmg(f) {
+  function getEffectiveDmg(f, comebackMult = 1.0) {
     const growthRatio = Math.max(1.0, f.sc / Math.max(0.4, f.baseScale || f.sc));
-    return Math.round(f.dmg * (1 + (growthRatio - 1.0) * 0.45));
+    return Math.round(f.dmg * (1 + (growthRatio - 1.0) * 0.45) * comebackMult);
   }
   function applyDamage(target, rawDmg) {
     if (!target || target.hp <= 0) return;
@@ -151,14 +151,14 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     target.hpFill.scale.x = Math.max(0.001, pct);
     target.hpFill.position.x = -(1 - pct) * 0.52;
   }
-  function triggerJohnnySpecial(f, target) {
+  function triggerJohnnySpecial(f, target, comebackMult = 1.0) {
     const move = f.specCount % 4, col = f.jCol; f.specCount++; f.specAnim = move + 1; f.specTimer = 0.68;
-    f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.04));
+    f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.05));
     const jp = f.hp / f.maxHp; f.hpFill.scale.x = jp; f.hpFill.position.x = -(1 - jp) * 0.52;
     const baseDir = new THREE.Vector3().subVectors(target.mesh.position, f.mesh.position).setY(0).normalize();
     const baseYaw = Math.atan2(baseDir.x, baseDir.z);
     const sweepSign = f.specCount % 2 === 0 ? 1 : -1;
-    const spDmg = getEffectiveDmg(f);
+    const spDmg = getEffectiveDmg(f, comebackMult);
     if (move === 0) {
       sfx.play('atomic');
       for (let i = 0; i < 34; i++) {
@@ -174,7 +174,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           const toO = new THREE.Vector3().subVectors(o.mesh.position, f.mesh.position).setY(0);
           const d = toO.length();
           if (d < 15.5 && toO.normalize().angleTo(baseDir) < 0.72) {
-            applyDamage(o, spDmg * 1.15);
+            applyDamage(o, spDmg * 1.2);
             o.mesh.position.addScaledVector(toO, 2.8);
           }
         }
@@ -188,7 +188,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       }
       for (const o of fighters) {
         if (o.team !== f.team && o.hp > 0 && o !== target && o.mesh.position.distanceTo(target.mesh.position) < 7.5) {
-          applyDamage(o, spDmg * 1.05);
+          applyDamage(o, spDmg * 1.1);
         }
       }
     } else if (move === 2) {
@@ -204,7 +204,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           const toO = new THREE.Vector3().subVectors(o.mesh.position, f.mesh.position).setY(0);
           const d = toO.length();
           if (d < beamDist && toO.normalize().angleTo(baseDir) < 0.72) {
-            applyDamage(o, spDmg * 1.25);
+            applyDamage(o, spDmg * 1.3);
           }
         }
       }
@@ -216,7 +216,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       for (const o of fighters) {
         if (o.team !== f.team && o.hp > 0 && o.mesh.position.distanceTo(target.mesh.position) < 11) {
           o.mesh.position.add(new THREE.Vector3().subVectors(o.mesh.position, f.mesh.position).setY(0).normalize().multiplyScalar(5.5));
-          if (o !== target) applyDamage(o, spDmg * 0.95);
+          if (o !== target) applyDamage(o, spDmg);
         }
       }
     }
@@ -259,16 +259,18 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x22c55e : 0xef4444, side: THREE.DoubleSide }));
     hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = barY; mesh.add(hpBg);
     scene.add(mesh);
-    const campScale = (team === 'red' && state.mode === 'campaign') ? (1 + (state.wave - 1) * 0.14 + (state.wave === 15 ? 1.5 : 0)) : 1.0;
+    const campScale = (team === 'red' && state.mode === 'campaign') ? (1 + (state.wave - 1) * 0.07 + (state.wave === 15 ? 0.8 : 0)) : 1.0;
     const sizeHpMult = customSize ? (1 + customSize * 0.65) : 1.0;
     const sizeDmgMult = customSize ? (1 + customSize * 0.35) : 1.0;
-    const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult * campScale) * sizeHpMult);
-    const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult * (1 + (campScale - 1) * 0.7)) * sizeDmgMult);
+    const heroHpEdge = team === 'blue' ? 1.2 : 1.0;
+    const heroDmgEdge = team === 'blue' ? 1.15 : 1.0;
+    const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult * heroHpEdge : enemyMult * campScale) * sizeHpMult);
+    const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult * heroDmgEdge : enemyMult * (1 + (campScale - 1) * 0.65)) * sizeDmgMult);
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : def.id === 'supreme_johnny' ? 15 : 1;
     const strafeDir = (fighters.length % 2 === 0 ? 1 : -1);
     const rawRange = Math.max(wpn.range || 0, def.role === 'ranged' ? 13.5 : 0);
     const baseRange = rawRange > 0 ? Math.min(13.5, rawRange) : 0;
-    const armorMult = (def.id === 'supreme_johnny' || def.id === 'johnny') ? 0.55 : def.id === 'titan_johnny' ? 0.65 : isBoss ? 0.75 : 1.0;
+    const armorMult = (def.id === 'supreme_johnny' || def.id === 'johnny') ? 0.55 : def.id === 'titan_johnny' ? 0.65 : isBoss ? 0.78 : 1.0;
     const f = { id: def.id, wId: weaponId, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, sc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, strafeDir, strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, maxHp, hp: maxHp, dmg, spd: def.spd * 0.58, sr: 0, cd: 0, range: baseRange, wColor: wpn.color };
     if (isJohnny) updateJohnnyRank(f, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
     fighters.push(f); onState(fighters);
@@ -286,7 +288,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       f.mesh.position.set(slot.x, 0, slot.z); f.mesh.rotation.set(0, Math.PI, 0);
       f.sc = Math.min(f.baseScale * 1.8, f.baseScale * (1 + (f.vetLvl - 1) * 0.05));
       f.mesh.scale.setScalar(f.sc);
-      f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.15));
+      f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.35));
       const pct = f.hp / f.maxHp; f.hpFill.scale.x = pct; f.hpFill.position.x = -(1 - pct) * 0.52;
     });
   }
@@ -296,7 +298,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   async function loadWave(num, keepBlues = false, restoreLost = false) {
     state.wave = Math.max(1, Math.min(15, num)); state.running = false; state.waveWon = false; state.champion = false; state.finisher = null;
-    if (state.wave === 1 && !keepBlues && !restoreLost) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 180; state.hpMult = 1.0; state.dmgMult = 1.0; state.waveStartSquad = []; } }
+    if (state.wave === 1 && !keepBlues && !restoreLost) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 200; state.hpMult = 1.0; state.dmgMult = 1.0; state.waveStartSquad = []; } }
     if (restoreLost && state.waveStartSquad.length) {
       clearTeam();
       state.coins = Math.max(state.coins, state.waveStartCoins);
@@ -332,7 +334,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         if (f.isJohnny) updateJohnnyRank(f, state.survWave);
       }
     }
-    const jobs = [], eMult = 1 + (state.survWave - 1) * 0.18;
+    const jobs = [], eMult = 1 + (state.survWave - 1) * 0.16;
     if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -11, 2.8, 'plasma', eMult));
     const count = Math.min(20, 4 + state.survWave * 2);
     const pool = UNITS.filter((u) => !u.boss && !u.file.includes('dragon') && u.minWave <= Math.min(14, state.survWave + 2));
@@ -348,7 +350,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   function tryDodge(target, attacker) {
     if (target.dodgeTimer > 0) return true;
     if (target.dodgeCd > 0 || target.role === 'tank') return false;
-    const chance = target.role === 'fast' ? 0.32 : target.isJohnny ? 0.22 : target.role === 'ranged' ? 0.24 : 0.14;
+    const baseChance = target.role === 'fast' ? 0.32 : target.isJohnny ? 0.24 : target.role === 'ranged' ? 0.24 : 0.15;
+    const chance = target.team === 'blue' ? baseChance + 0.06 : baseChance;
     if (Math.random() < chance) {
       target.dodgeTimer = 0.28;
       target.dodgeCd = 2.4;
@@ -400,6 +403,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     }
     if (!state.running) return;
     const now = performance.now() * 0.0018;
+    const blueAlive = fighters.filter((x) => x.team === 'blue' && x.hp > 0).length;
+    const redAlive = fighters.filter((x) => x.team === 'red' && x.hp > 0).length;
     for (const f of [...fighters]) {
       if (f.hp <= 0) continue;
       let target = null, best = Infinity;
@@ -444,10 +449,13 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         vx = (perpX * circle + dirX * rangedStepBack) * f.spd;
         vz = (perpZ * circle + dirZ * rangedStepBack) * f.spd;
         if (f.cd <= 0) {
-          f.cd = f.isJohnny ? 1.15 : (f.range > 0 ? 1.45 : 1.22); f.lunge = 1.0; f.atkCount++;
-          let hitDmg = getEffectiveDmg(f);
+          const blueHeroic = (f.team === 'blue' && blueAlive <= 2 && redAlive > blueAlive);
+          const comebackDmg = blueHeroic ? 1.25 : 1.0;
+          const comebackCd = blueHeroic ? 0.85 : 1.0;
+          f.cd = (f.isJohnny ? 1.15 : (f.range > 0 ? 1.45 : 1.22)) * comebackCd; f.lunge = 1.0; f.atkCount++;
+          let hitDmg = getEffectiveDmg(f, comebackDmg);
           const isSpecial = f.isJohnny && f.atkCount % 2 === 1;
-          if (isSpecial) { triggerJohnnySpecial(f, target); hitDmg = Math.round(hitDmg * 1.45); }
+          if (isSpecial) { triggerJohnnySpecial(f, target, comebackDmg); hitDmg = Math.round(hitDmg * 1.45); }
           else if (f.range > 0) { projectiles.fire(f.mesh.position, target.mesh.position, f.wColor); sfx.play('rocket'); }
           else sfx.play(f.boss ? 'stomp' : 'hit');
           if (isSpecial || !tryDodge(target, f)) {
