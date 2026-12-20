@@ -10,7 +10,7 @@ const coinPill = document.createElement('span'); coinPill.style.cssText = 'float
 document.querySelector('#hud strong').appendChild(coinPill);
 const champBanner = document.createElement('div');
 champBanner.style.cssText = 'position:fixed;top:36%;left:12px;right:12px;background:rgba(15,23,42,0.92);border:2px solid #facc15;border-radius:16px;padding:16px;text-align:center;color:#facc15;font-weight:900;font-size:20px;z-index:30;display:none;box-shadow:0 0 28px rgba(250,204,21,0.5);';
-champBanner.innerHTML = '🏆 GRAND CHAMPION! 🏆<div style="color:#fff;font-size:13px;margin-top:6px;">All Bosses Defeated! +1,500🪙 Earned!</div>';
+champBanner.innerHTML = '🏆 GRAND CHAMPION! 🏆<div style="color:#fff;font-size:13px;margin-top:6px;">💀 Supreme Colossal Johnny Unlocked! +1,500🪙!</div>';
 document.body.appendChild(champBanner);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 11, 16);
@@ -60,7 +60,7 @@ const modeBtn = mkBtn(topBar, '🏆 Campaign', '#7c3aed', async () => {
 const arenaSel = mkSel(topBar, ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); arenaPicked = true; arenaSel.style.display = 'none'; status.textContent = 'Arena: ' + a.name; });
 const teamBtn = mkBtn(topBar, '🔵 Blue', '#2563eb', () => { spawnTeam = spawnTeam === 'blue' ? 'red' : 'blue'; teamBtn.textContent = spawnTeam === 'blue' ? '🔵 Blue' : '🔴 Red'; teamBtn.style.background = spawnTeam === 'blue' ? '#2563eb' : '#e11d48'; });
 teamBtn.style.display = 'none';
-const bossBtn = mkBtn(topBar, '👑 Boss', '#be123c', async () => { const list = [['johnny', 3.6], ['blue_demon', 2.8], ['yeti_alpha', 2.8], ['mush_king', 2.7], ['dragon_evo', 2.8]]; const [id, sz] = list[bossCycle++ % list.length]; await battle.spawn(id, 'red', 0, -16, sz); status.textContent = '👑 Final Boss Spawned!'; });
+const bossBtn = mkBtn(topBar, '👑 Boss', '#be123c', async () => { const list = [['johnny', 5.2], ['blue_demon', 3.6], ['yeti_alpha', 3.6], ['mush_king', 3.5], ['dragon_evo', 3.5]]; const [id, sz] = list[bossCycle++ % list.length]; await battle.spawn(id, 'red', 0, -16, sz); status.textContent = '👑 Final Boss Spawned!'; });
 bossBtn.style.display = 'none';
 const gearBtn = mkBtn(topBar, '⚙️', '#334155', () => { drawer.style.display = drawer.style.display === 'none' ? 'flex' : 'none'; arenaSel.style.display = 'block'; }, '0 0 38px');
 const stopBtn = mkBtn(document.body, '🏳️ Stop', '#dc2626', async () => { battle.state.running = false; battle.clearTeam(appMode === 'campaign' ? 'blue' : null); if (appMode === 'survival') { appMode = 'campaign'; modeBtn.textContent = modeLabels.campaign; battle.state.mode = 'campaign'; } unitSel.style.display = 'block'; pickRow.style.display = 'flex'; refreshUnitList(); await battle.loadWave(battle.state.wave); });
@@ -78,7 +78,7 @@ document.body.appendChild(dock);
 const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(pickRow);
 const unitSel = mkSel(pickRow, [], () => {});
 const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `+${w.cost}🪙 ${w.name}` : w.name })), async (i) => { battle.state.survWeapon = WEAPONS[i].id; if (appMode === 'survival') await battle.startSurvival(true); });
-function saveGame(s) { localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor })); }
+function saveGame(s) { localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount })); }
 function refreshUnitList() {
   unitSel.innerHTML = '';
   UNITS.forEach((u, i) => {
@@ -150,7 +150,7 @@ const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
 });
 const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;'; dock.appendChild(labBar);
 mkBtn(labBar, '🎨 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(), found = ARMORS.find((a) => a.name === label); battle.state.johnnyColor = (found && found.hex) || 0x00f0ff; saveGame(battle.state); status.textContent = label + ' (Active in Battle!)'; });
-mkBtn(labBar, '🎒 Back-Mount', '#8b5cf6', () => status.textContent = bossLab.cycleMount());
+mkBtn(labBar, '🎒 Back-Mount', '#8b5cf6', () => { battle.state.johnnyMount = (battle.state.johnnyMount + 1) % 4; saveGame(battle.state); status.textContent = bossLab.cycleMount(); });
 mkBtn(labBar, '🔥 Atomic', '#2563eb', () => { bossLab.triggerUltimate('atomic'); shake(0.25, 0.3); });
 mkBtn(labBar, '☄️ Meteor', '#ea580c', () => { bossLab.triggerUltimate('meteor'); shake(0.28, 0.3); });
 mkBtn(labBar, '💥 Stomp', '#7c3aed', () => { bossLab.triggerUltimate('stomp'); shake(0.32, 0.3); });
