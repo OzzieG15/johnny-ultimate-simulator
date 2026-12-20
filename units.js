@@ -46,12 +46,12 @@ export const UNITS = [
   { id: 'apato', name: 'Apatosaurus [🦕]', file: 'Apatosaurus.glb', hp: 540, dmg: 50, spd: 2.2, cost: 165, size: 2.55, minWave: 12, role: 'tank' },
   { id: 'trex', name: 'T-Rex [🦖]', file: 'T-Rex.glb', hp: 460, dmg: 68, spd: 3.4, cost: 180, size: 2.5, boss: true, minWave: 12, role: 'fighter' },
   { id: 'demon', name: 'Demon [😈]', file: 'Demon.glb', hp: 360, dmg: 56, spd: 3.5, cost: 150, size: 2.2, minWave: 12, role: 'fighter' },
-  { id: 'demon_alt', name: 'Arch Demon [👹]', file: 'Demon-lnfizsKv4o.glb', hp: 440, dmg: 70, spd: 3.8, cost: 185, size: 2.35, boss: true, minWave: 13, role: 'fighter' },
+  { id: 'demon_alt', name: 'Arch Demon [👹]', file: 'Demon-InfizsKv4o.glb', hp: 440, dmg: 70, spd: 3.8, cost: 185, size: 2.35, boss: true, minWave: 13, role: 'fighter' },
   { id: 'yeti', name: 'Yeti [🦍]', file: 'Yeti.glb', hp: 430, dmg: 56, spd: 2.9, cost: 160, size: 2.35, minWave: 13, role: 'tank' },
   { id: 'dragon', name: 'Dragon [🐉]', file: 'Dragon.glb', hp: 420, dmg: 66, spd: 3.9, cost: 175, size: 2.4, minWave: 13, role: 'ranged' },
   { id: 'dragon_evo', name: 'Dragon Evolved [🔥]', file: 'Dragon Evolved.glb', hp: 680, dmg: 95, spd: 4.1, cost: 240, size: 2.9, boss: true, minWave: 14, role: 'ranged' },
   { id: 'mush_king', name: 'Mushroom King [👑]', file: 'Mushroom King.glb', hp: 650, dmg: 72, spd: 2.8, cost: 210, size: 2.7, boss: true, minWave: 14, role: 'tank' },
-  { id: 'yeti_alpha', name: 'Alpha Yeti [❄️]', file: 'Yeti-ceKHRh0HHE.glb', hp: 760, dmg: 90, spd: 3.1, cost: 250, size: 2.85, boss: true, minWave: 14, role: 'tank' },
+  { id: 'yeti_alpha', name: 'Alpha Yeti [❄️]', file: 'Yeti-ceKHRhOHHE.glb', hp: 760, dmg: 90, spd: 3.1, cost: 250, size: 2.85, boss: true, minWave: 14, role: 'tank' },
   { id: 'blue_demon', name: 'Blue Demon [🔵]', file: 'Blue Demon.glb', hp: 820, dmg: 98, spd: 3.4, cost: 260, size: 2.9, boss: true, minWave: 15, role: 'fighter' },
   { id: 'supreme_johnny', name: '👑 Supreme Colossal Johnny [🌌]', file: 'Johnny Unleashed.glb', hp: 2450, dmg: 245, spd: 4.1, cost: 480, size: 4.6, boss: true, minWave: 10, role: 'fighter' }
 ];
