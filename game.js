@@ -14,7 +14,7 @@ document.body.appendChild(overlay);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 180);
 camera.position.set(0, 8.8, 22.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.domElement.style.touchAction = 'none';
 document.body.style.overscrollBehavior = 'none';
@@ -163,8 +163,14 @@ document.body.appendChild(dock);
 const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(pickRow);
 const unitSel = mkSel(pickRow, [], () => {});
 const wpnSel = mkSel(pickRow, WEAPONS.map((w) => ({ label: w.cost ? `${w.cost}🪙 ${w.name}` : w.name })), async () => { battle.state.survivalWpn = WEAPONS[wpnSel.value].id; if (appMode === 'survival') await battle.startSurvival(true); });
+function getUnitCost(f) {
+  const u = UNITS.find((x) => x.id === f.id);
+  const w = WEAPONS.find((x) => x.id === f.wId);
+  const calc = (u ? u.cost : 0) + (w ? w.cost : 0);
+  return calc > 0 ? calc : (f.cost || 0);
+}
 function saveGame(s) {
-  const squad = battle.fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.spawnX ?? f.mesh.position.x, z: f.spawnZ ?? f.mesh.position.z, cost: f.cost || 0 }));
+  const squad = battle.fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.spawnX ?? f.mesh.position.x, z: f.spawnZ ?? f.mesh.position.z, cost: getUnitCost(f) }));
   localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, waveStartCoins: s.waveStartCoins, waveStartSquad: s.waveStartSquad, squad, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart }));
 }
 function refreshUnitList() {
@@ -212,13 +218,13 @@ function refundUnit(f) {
   if (!f || battle.state.running) return false;
   const idx = battle.fighters.indexOf(f);
   if (idx === -1) return false;
+  const back = getUnitCost(f);
   scene.remove(f.mesh);
   battle.fighters.splice(idx, 1);
   if (spinUnit === f) { spinUnit = null; spinLeft = 0; }
-  const back = f.cost || 0;
   if (appMode === 'campaign' && f.team === 'blue') {
     battle.state.coins += back;
-    battle.snapshotBlues();
+    if (battle.snapshotBlues) battle.snapshotBlues();
   } else if (appMode === 'pvp') {
     pvpCoins += back;
     const di = pvpDraft.findIndex((d) => Math.hypot(d.x - f.mesh.position.x, d.z - f.mesh.position.z) < 0.8);
@@ -226,7 +232,7 @@ function refundUnit(f) {
   }
   sfx.play('hit');
   updateHud();
-  if (appMode === 'campaign' || appMode === 'pvp') status.textContent = `↩️ Sent ${f.name} back (+${back}🪙 refunded)`;
+  if (appMode === 'campaign' || appMode === 'pvp') status.textContent = `↩️ Sent ${f.name} home (+${back}🪙)`;
   return true;
 }
 async function deployAt(x, z) {
@@ -266,17 +272,14 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   ray.setFromCamera(ptr, camera);
   const myTeam = appMode === 'campaign' ? 'blue' : appMode === 'pvp' ? (pvp.getRole() || spawnTeam) : null;
   const candidates = battle.fighters.filter((f) => !myTeam || f.team === myTeam);
-  const hits = ray.intersectObjects(candidates.map((f) => f.mesh), true);
-  if (hits.length) {
-    let obj = hits[0].object;
-    while (obj && !candidates.some((f) => f.mesh === obj)) obj = obj.parent;
-    const picked = candidates.find((f) => f.mesh === obj);
-    if (picked && refundUnit(picked)) return;
-  }
   const hit = new THREE.Vector3();
   if (ray.ray.intersectPlane(plane, hit) && hit.length() < 37) {
-    const near = candidates.find((f) => Math.hypot(f.mesh.position.x - hit.x, f.mesh.position.z - hit.z) < 1.35 * f.sc);
-    if (near && refundUnit(near)) return;
+    let best = null, bestD = Infinity;
+    for (const f of candidates) {
+      const d = Math.hypot(f.mesh.position.x - hit.x, f.mesh.position.z - hit.z);
+      if (d < Math.max(1.5, 1.35 * f.sc) && d < bestD) { bestD = d; best = f; }
+    }
+    if (best && refundUnit(best)) return;
     deployAt(hit.x, hit.z);
   }
 });
