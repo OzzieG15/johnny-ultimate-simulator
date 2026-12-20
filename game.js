@@ -64,7 +64,7 @@ const unlockAudio = () => {
   if (!sfx.muted && !sfx.musicMuted && sfx.bgn && sfx.bgn.paused) sfx.bgn.play().catch(() => {});
 };
 window.addEventListener('pointerdown', unlockAudio, { passive: true });
-let manualCamTimer = 0, shakeTime = 0, shakeMag = 0, arenaPicked = false, bossCycle = 0, spinUnit = null, spinLeft = 0, refundMode = false;
+let manualCamTimer = 0, shakeTime = 0, shakeMag = 0, arenaPicked = false, bossCycle = 0, spinUnit = null, spinLeft = 0, refundMode = false, skinIdx = 0;
 const shake = (mag = 0.24, dur = 0.25) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur); };
 scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
 const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
@@ -135,6 +135,17 @@ const modeSel = mkSel(topBar, modeList, async (idx) => {
   else { battle.state.wave = 1; dropZone.rotation.y = 0; refreshUnitList(); await battle.loadWave(battle.state.wave); resetCam(false); }
 }, '1.45', '#0f172a', '#facc15');
 const arenaSel = mkSel(topBar, ARENAS, (i) => { const a = arenaMgr.setArena(i); sfx.play('laser'); arenaPicked = true; arenaSel.style.display = 'none'; status.textContent = `🏟️ Arena: ${a.name}`; }, '1');
+const quickSkinBtn = mkBtn(topBar, '🦖 Skin $45', '#0ea5e9', () => {
+  const skinCost = 45;
+  if (appMode === 'campaign' && battle.state.coins < skinCost) { status.textContent = `Need $${skinCost} for Godzilla Skin!`; sfx.play('hit'); return; }
+  const activeSkins = ARMORS.filter((a) => a.hex && a.hex !== 0x0f0f0f);
+  const picked = activeSkins[skinIdx++ % activeSkins.length] || ARMORS[0];
+  if (appMode === 'campaign') battle.state.coins -= skinCost;
+  battle.applyJohnnySkin(picked.hex);
+  saveGame(battle.state);
+  sfx.play('victory'); shake(0.18, 0.2); updateHud();
+  status.textContent = `🦖 Equipped ${picked.name} (+12% Johnny Power)!`;
+}, '0.95');
 const teamBtn = mkBtn(topBar, '🔵 Blue', '#2563eb', () => { spawnTeam = spawnTeam === 'blue' ? 'red' : 'blue'; teamBtn.textContent = spawnTeam === 'blue' ? '🔵 Blue' : '🔴 Red'; teamBtn.style.background = spawnTeam === 'blue' ? '#2563eb' : '#e11d48'; resetCam(); });
 teamBtn.style.display = 'none';
 const bossBtn = mkBtn(topBar, '👹 Boss', '#be123c', async () => { const list = ['johnny', 'blue_demon', 'yeti_alpha', 'colossus']; const id = list[bossCycle++ % list.length]; await battle.spawn(id, 'red', 0, -9, 3.2); spinUnit = battle.fighters[battle.fighters.length - 1]; spinLeft = Math.PI * 2; manualCamTimer = 0; status.textContent = '👹 Final Boss Spawned!'; });
@@ -196,6 +207,8 @@ function updateHud() {
   unitSel.style.display = appMode === 'survival' ? 'none' : 'block';
   dropZone.visible = !s.running && (appMode === 'campaign' || appMode === 'pvp');
   arenaSel.style.display = (!s.running && !arenaPicked && appMode !== 'survival') ? 'block' : 'none';
+  quickSkinBtn.style.display = (!s.running && (appMode === 'campaign' || appMode === 'sandbox')) ? 'block' : 'none';
+  quickSkinBtn.textContent = appMode === 'campaign' ? '🦖 Skin $45' : '🦖 Skin';
   const showChamp = s.champion && !s.running && appMode === 'campaign';
   const showRefund = !s.running && (appMode === 'campaign' || appMode === 'pvp' || appMode === 'sandbox');
   refundBtn.style.display = showRefund ? 'block' : 'none';
@@ -374,7 +387,7 @@ const nxtBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
 });
 const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;';
 dock.appendChild(labBar);
-const skinBtn = mkBtn(labBar, '🦖 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(), found = ARMORS.find((a) => a.name === label); battle.state.johnnyColor = found && found.hex || 0x0f0f0f; saveGame(battle.state); status.textContent = `🦖 ${label} (Active in Battle!)`; });
+const skinBtn = mkBtn(labBar, '🦖 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(), found = ARMORS.find((a) => a.name === label); battle.applyJohnnySkin(found && found.hex || 0x0f0f0f); saveGame(battle.state); status.textContent = `🦖 ${label} (Active in Battle!)`; });
 const mountBtn = mkBtn(labBar, '🐉 Mount', '#8b5cf6', () => { battle.state.johnnyMount = (battle.state.johnnyMount + 1) % 4; saveGame(battle.state); status.textContent = bossLab.cycleMount(); });
 mkBtn(labBar, '☢️ Atomic', '#1253eb', () => { bossLab.triggerUltimate('atomic'); shake(0.25, 0.3); });
 mkBtn(labBar, '☄️ Meteor', '#ea580c', () => { bossLab.triggerUltimate('meteor'); shake(0.28, 0.35); });
