@@ -9,7 +9,7 @@ const status = document.getElementById('status'), scene = new THREE.Scene();
 const coinPill = document.createElement('span'); coinPill.style.cssText = 'float:right;background:#0f172a;color:#facc15;padding:2px 8px;border-radius:8px;border:1px solid #facc15;font-size:12px;';
 document.querySelector('#hud strong').appendChild(coinPill);
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 180);
-camera.position.set(0, 12, 18);
+camera.position.set(0, 11, 16);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
@@ -163,10 +163,12 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
   } else if (battle.state.running && battle.fighters.length && appMode !== 'lab') {
     const blues = battle.fighters.filter((f) => f.team === 'blue');
     const focus = blues.length ? blues : battle.fighters;
-    let bx = 0, bz = 0, wSum = 0;
+    let bx = 0, bz = 0, wSum = 0, maxSc = 1.5;
+    for (const f of battle.fighters) maxSc = Math.max(maxSc, f.sc);
     for (const f of focus) { const w = f.isJohnny ? 3 : 1; bx += f.mesh.position.x * w; bz += f.mesh.position.z * w; wSum += w; if (f.isJohnny && f.specTimer > 0.35) shake(0.22, 0.22); }
     bx = Math.max(-14, Math.min(14, bx / wSum)); bz = Math.max(-16, Math.min(20, bz / wSum));
-    camGoal.set(bx * 0.7, 1.4, bz - 5.5); posGoal.set(bx * 0.85, 13.5, bz + 14.5);
+    const zoom = Math.min(1.45, Math.max(0.75, maxSc / 3.0));
+    camGoal.set(bx * 0.7, 1.3, bz - 4.5 * zoom); posGoal.set(bx * 0.85, 8.5 * zoom, bz + 9.5 * zoom);
     controls.target.lerp(camGoal, dt * 2.5); camera.position.lerp(posGoal, dt * 2.2);
   }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
