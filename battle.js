@@ -181,7 +181,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const isJohnny = def.id.includes('johnny');
     const isBoss = !isJohnny && def.id.includes('dragon');
     const targetH = (customSize || def.size || 1.4) * (isBoss ? 1.65 : 1.0);
-    const modelFile = isJohnny ? 'Johnny_Unleashed.glb' : def.file;
+    const modelFile = isJohnny ? 'Johnny Unleashed.glb' : def.file;
     const { mesh, clips, rawH } = await loadModel(modelFile);
     const minSc = isBoss ? 1.75 : 0.45;
     const maxJ = team === 'red' ? 3.0 : 2.95;
