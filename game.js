@@ -197,10 +197,10 @@ const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   blueCount = 0; arenaPicked = false; spinLeft = 0; overlay.style.display = 'none'; waveUpgrades = 0;
   if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; pvp.resetRound(true); updateHud(); return; }
   if (battle.state.champion) { await prestigeReset(); return; }
-  const won = battle.state.waveWon, lost = battle.state.waveLost;
+  const won = battle.state.waveWon, restore = !won && appMode === 'campaign';
   const targetWave = won ? Math.min(15, battle.state.wave + 1) : battle.state.wave;
-  if (!won && !lost) battle.clearTeam(appMode === 'campaign' ? 'blue' : null);
-  battle.state.wave = targetWave; refreshUnitList(); await battle.loadWave(targetWave, won, lost);
+  if (!won && !restore) battle.clearTeam(null);
+  battle.state.wave = targetWave; refreshUnitList(); await battle.loadWave(targetWave, won, restore);
 });
 const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;'; dock.appendChild(labBar);
 mkBtn(labBar, '🎨 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(), found = ARMORS.find((a) => a.name === label); battle.state.johnnyColor = (found && found.hex) || 0x00f0ff; saveGame(battle.state); status.textContent = label + ' (Active in Battle!)'; });
