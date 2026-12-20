@@ -147,12 +147,15 @@ export function createBattleManager(scene, sfx, onState) {
     }
   }
   function clearTeam(team = null) {
-    if (team === 'blue' && !state.running && state.mode === 'campaign') state.coins = state.waveStartCoins;
+    if (team === 'blue' && !state.running && state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 160 + (state.wave - 1) * 35);
     for (let i = fighters.length - 1; i >= 0; i--) { if (!team || fighters[i].team === team) { scene.remove(fighters[i].mesh); fighters.splice(i, 1); } }
     onState(state, fighters);
   }
   async function loadWave(wNum, keepBlues = false) {
-    state.wave = Math.max(1, Math.min(15, wNum)); state.running = false; state.waveStartCoins = state.coins;
+    state.wave = Math.max(1, Math.min(15, wNum)); state.running = false;
+    const minBudget = 160 + (state.wave - 1) * 35;
+    if (state.coins < minBudget) state.coins = minBudget;
+    state.waveStartCoins = state.coins;
     if (keepBlues) regroupBlues();
     clearTeam('red');
     const w = WAVES[state.wave - 1], jobs = []; let idx = 0;
@@ -230,7 +233,7 @@ export function createBattleManager(scene, sfx, onState) {
         sfx.play('victory');
         if (state.mode === 'survival') { state.survWave++; setTimeout(() => startSurvival(false), 1400); }
         else if (state.mode === 'campaign') { state.coins += WAVES[state.wave - 1].coins; if (state.wave === 15) state.unlockedJohnny = true; else state.wave++; }
-      } else if (state.mode === 'campaign') state.coins = state.waveStartCoins;
+      } else if (state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 160 + (state.wave - 1) * 35);
       onState(state, fighters);
     }
   }
