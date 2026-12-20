@@ -127,11 +127,12 @@ const battleBar = document.createElement('div'); battleBar.style.cssText = 'disp
 mkBtn(battleBar, '➕ Place', '#0284c7', () => { const col = (blueCount % 6) - 2.5, row = Math.floor(blueCount / 6) % 4; blueCount++; deployAt(col * 2.7, (appMode === 'sandbox' && spawnTeam === 'red') ? -12 - row * 2.6 : 12 + row * 2.6); });
 mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => { if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Place 1 unit first!'; else { spinLeft = 0; manualCamTimer = 0; arenaSel.style.display = 'none'; shake(0.08, 0.2); } }, '1.4');
 mkBtn(battleBar, '💪 +Power (60🪙)', '#9333ea', () => {
-  if (appMode === 'survival') { for (const f of battle.fighters) if (f.team === 'blue') { f.maxHp = Math.round(f.maxHp * 1.2); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.2); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; } sfx.play('laser'); status.textContent = '💪 Johnny Healed & Powered Up!'; return; }
   if (appMode === 'campaign' && battle.state.coins < 60) { status.textContent = 'Need 60🪙 for +Power!'; return; }
   if (appMode === 'campaign') battle.state.coins -= 60;
-  battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15; saveGame(battle.state); updateHud(); sfx.play('laser');
-  status.textContent = `💪 Army Powered Up! (HP/DMG x${battle.state.hpMult.toFixed(2)})`;
+  battle.state.hpMult += 0.15; battle.state.dmgMult += 0.15;
+  for (const f of battle.fighters) if (f.team === 'blue') { f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.15); f.hp = f.maxHp; f.dmg = Math.round(f.dmg * 1.15); f.hpFill.scale.x = 1; f.hpFill.position.x = 0; f.mesh.scale.setScalar(Math.min(f.baseScale * 1.75, f.baseScale * (1 + (f.vetLvl - 1) * 0.06))); }
+  saveGame(battle.state); updateHud(); sfx.play('laser');
+  status.textContent = `💪 Healed & Powered Up! (HP/DMG x${battle.state.hpMult.toFixed(2)})`;
 });
 const nextBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   blueCount = 0; arenaPicked = false; spinLeft = 0;
