@@ -209,10 +209,10 @@ function updateHud() {
   if (showChamp) { shake(0.3, 1.0); showRecords('👑 GRAND CHAMPION! 👑'); status.textContent = `👑 CHAMPION #${s.champs}! Tap New Prestige!`; }
   else if (appMode === 'pvp' && !s.running && (blues > 0 && reds > 0)) status.textContent = blues > reds ? '🔵 BLUE TEAM WINS! Tap Reset!' : '🔴 RED TEAM WINS! Tap Reset!';
   else if (appMode === 'survival') status.textContent = `🌊 1vALL SURVIVAL — Wave ${s.survWave} | Left: ${reds}`;
-  else if (appMode === 'sandbox') status.textContent = refundMode ? `↩️ SEND HOME MODE — Tap any unit to remove (${blues}🔵 vs ${reds}🔴)` : `🧪 SANDBOX — Tap floor to place | ${blues}🔵 vs ${reds}🔴`;
+  else if (appMode === 'sandbox') status.textContent = refundMode ? `↩️ SEND HOME MODE — Tap any unit to remove (${blues}🔵 vs ${reds}🔴)` : `🧪 PLACE MODE — Tap floor to drop | ${blues}🔵 vs ${reds}🔴`;
   else if (s.waveWon) status.textContent = '🎉 VICTORY! Tap Next Wave!';
   else if (s.waveLost) status.textContent = '💀 DEFEATED! Tap Retry Wave to restore squad!';
-  else if (appMode === 'campaign') status.textContent = refundMode ? `↩️ SEND HOME MODE — Tap any blue unit to refund ($${s.coins})` : `⚔️ ${w.title} — ${blues}🔵 vs ${reds}🔴 | Tap player to refund!`;
+  else if (appMode === 'campaign') status.textContent = refundMode ? `↩️ SEND HOME MODE — Tap a blue unit to refund ($${s.coins})` : `⚔️ ${w.title} — Tap Blue Zone to place (${blues}🔵 vs ${reds}🔴)`;
 }
 const battle = createBattleManager(scene, sfx, updateHud, arenaMgr.obstacles);
 let savedData = {};
@@ -282,28 +282,31 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (battle.state.running || appMode === 'lab' || appMode === 'survival') return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
-  const myTeam = appMode === 'campaign' ? 'blue' : appMode === 'pvp' ? (pvp.getRole() || spawnTeam) : null;
-  const candidates = battle.fighters.filter((f) => !myTeam || f.team === myTeam);
   const hit = new THREE.Vector3();
   const hasGroundHit = ray.ray.intersectPlane(plane, hit) && hit.length() < 40;
-  let best = null, bestScore = Infinity;
-  const bodyPt = new THREE.Vector3();
-  for (const f of candidates) {
-    const pos = f.mesh.position;
-    const h = 1.9 * f.sc;
-    const r = Math.max(2.2, 1.75 * f.sc);
-    for (const yOff of [0.25 * h, 0.6 * h, 0.95 * h]) {
-      bodyPt.set(pos.x, pos.y + yOff, pos.z);
-      const rayDist = ray.ray.distanceToPoint(bodyPt);
-      if (rayDist < r * 0.85 && rayDist < bestScore) { bestScore = rayDist; best = f; }
+  if (refundMode) {
+    const myTeam = appMode === 'campaign' ? 'blue' : appMode === 'pvp' ? (pvp.getRole() || spawnTeam) : null;
+    const candidates = battle.fighters.filter((f) => !myTeam || f.team === myTeam);
+    let best = null, bestScore = Infinity;
+    const bodyPt = new THREE.Vector3();
+    for (const f of candidates) {
+      const pos = f.mesh.position;
+      const h = 1.9 * f.sc;
+      const r = Math.max(2.3, 1.8 * f.sc);
+      for (const yOff of [0.25 * h, 0.6 * h, 0.95 * h]) {
+        bodyPt.set(pos.x, pos.y + yOff, pos.z);
+        const rayDist = ray.ray.distanceToPoint(bodyPt);
+        if (rayDist < r * 0.85 && rayDist < bestScore) { bestScore = rayDist; best = f; }
+      }
+      if (hasGroundHit) {
+        const groundDist = Math.hypot(pos.x - hit.x, pos.z - hit.z);
+        if (groundDist < r && groundDist < bestScore) { bestScore = groundDist; best = f; }
+      }
     }
-    if (hasGroundHit) {
-      const groundDist = Math.hypot(pos.x - hit.x, pos.z - hit.z);
-      if (groundDist < r && groundDist < bestScore) { bestScore = groundDist; best = f; }
-    }
+    if (best && refundUnit(best)) return;
+    status.textContent = '↩️ Tap closer to a unit to send them home!'; sfx.play('hit');
+    return;
   }
-  if (best && refundUnit(best)) return;
-  if (refundMode) { status.textContent = '↩️ Tap closer to a unit to send them home!'; sfx.play('hit'); return; }
   if (hasGroundHit) deployAt(hit.x, hit.z);
 });
 battleBar.style.cssText = 'display:flex;gap:5px;';
@@ -314,10 +317,11 @@ const refundBtn = mkBtn(battleBar, '↩️ Send Home', '#475569', () => {
   updateHud();
 });
 function updateRefundBtn() {
-  refundBtn.textContent = refundMode ? '✅ Done Refund' : '↩️ Send Home';
+  refundBtn.textContent = refundMode ? '➕ Place Mode' : '↩️ Send Home';
   refundBtn.style.background = refundMode ? '#dc2626' : '#475569';
 }
 const autoBtn = mkBtn(battleBar, '⚡ Auto-Place', '#0284c7', async () => {
+  refundMode = false; updateRefundBtn();
   const isRed = (appMode === 'sandbox' && spawnTeam === 'red') || (appMode === 'pvp' && (pvp.getRole() || spawnTeam) === 'red');
   const team = isRed ? 'red' : 'blue';
   const u = UNITS[Number(unitSel.value)] || UNITS[0], w = WEAPONS[Number(wpnSel.value)] || WEAPONS[0], totalCost = u.cost + w.cost;
