@@ -6,7 +6,7 @@ import { attachWeapon, createProjectileSystem } from './weapons.js';
 export function createBattleManager(scene, sfx, onState) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
-  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x00f0ff, johnnyMount: 0, survWeapon: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 180, bestTime: 0, runStart: Date.now() };
+  const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 180, waveStartCoins: 180, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x00f0ff, johnnyMount: 0, survWeapon: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 180, bestTime: 0, runStart: Date.now() };
   function loadModel(file) {
     if (!cache.has(file)) {
       cache.set(file, new Promise((res) => {
@@ -160,9 +160,13 @@ export function createBattleManager(scene, sfx, onState) {
     const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : enemyMult * campScale) * (customSize ? 2.0 : 1));
     const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult * (1 + (campScale - 1) * 0.6)));
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : def.id === 'supreme_johnny' ? 15 : 1;
-    const fObj = { id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd * 0.78, sc: targetH, cd: 0, boss: isBoss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
+    const fObj = { id: def.id, wId: weaponId, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd * 0.78, sc: targetH, cd: 0, boss: isBoss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
     if (isJohnny) updateJohnnyRank(fObj, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
     fighters.push(fObj); onState(state, fighters);
+  }
+  function snapshotBlues() {
+    state.waveStartCoins = state.coins;
+    state.waveStartSquad = fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.mesh.position.x, z: f.mesh.position.z }));
   }
   function regroupBlues() {
     let idx = 0;
@@ -176,17 +180,17 @@ export function createBattleManager(scene, sfx, onState) {
     }
   }
   function clearTeam(team = null) {
-    if (team === 'blue' && !state.running && state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 140 + (state.wave - 1) * 20);
     for (let i = fighters.length - 1; i >= 0; i--) { if (!team || fighters[i].team === team) { scene.remove(fighters[i].mesh); fighters.splice(i, 1); } }
     onState(state, fighters);
   }
-  async function loadWave(wNum, keepBlues = false) {
+  async function loadWave(wNum, keepBlues = false, restoreLost = false) {
     state.wave = Math.max(1, Math.min(15, wNum)); state.running = false; state.waveWon = false; state.champion = false;
-    if (state.wave === 1 && !keepBlues) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 180; state.hpMult = 1.0; state.dmgMult = 1.0; } }
-    const minBudget = 140 + (state.wave - 1) * 20;
-    if (state.coins < minBudget) state.coins = minBudget;
-    state.waveStartCoins = state.coins;
-    if (keepBlues) regroupBlues();
+    if (state.wave === 1 && !keepBlues && !restoreLost) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 180; state.hpMult = 1.0; state.dmgMult = 1.0; state.waveStartSquad = []; } }
+    if (restoreLost && state.waveStartSquad.length) {
+      clearTeam('blue'); state.coins = state.waveStartCoins;
+      for (const b of state.waveStartSquad) await spawn(b.id, 'blue', b.x, b.z, null, b.wId);
+    } else if (keepBlues) regroupBlues();
+    state.waveLost = false; snapshotBlues();
     clearTeam('red');
     const w = WAVES[state.wave - 1], jobs = []; let idx = 0;
     for (const [uid, count, sz] of w.enemies) {
@@ -219,7 +223,8 @@ export function createBattleManager(scene, sfx, onState) {
   }
   function startBattle() {
     if (!fighters.some((f) => f.team === 'blue') || !fighters.some((f) => f.team === 'red')) return false;
-    state.running = true; state.waveWon = false; state.champion = false; sfx.play('johnnyEntrance'); onState(state, fighters); return true;
+    if (state.mode === 'campaign') snapshotBlues();
+    state.running = true; state.waveWon = false; state.waveLost = false; state.champion = false; sfx.play('johnnyEntrance'); onState(state, fighters); return true;
   }
   function update(dt, camera) {
     projectiles.update(dt);
@@ -284,7 +289,7 @@ export function createBattleManager(scene, sfx, onState) {
             launchFireworks();
           }
         }
-      } else if (state.mode === 'campaign') state.coins = Math.max(state.waveStartCoins, 140 + (state.wave - 1) * 20);
+      } else if (state.mode === 'campaign') { state.waveLost = true; }
       onState(state, fighters);
     }
   }
