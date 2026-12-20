@@ -42,8 +42,6 @@ export function createBattleManager(scene, sfx, onState) {
   }
   function updateJohnnyRank(f, lvl) {
     if (!f.tag) return;
-    const mult = Math.min(1.7, 1 + Math.max(0, lvl - 1) * 0.05);
-    f.mesh.scale.setScalar(f.baseScale * mult);
     const title = getJohnnyTitle(lvl);
     if (f.lastTitle === title) return;
     f.lastTitle = title;
@@ -111,11 +109,11 @@ export function createBattleManager(scene, sfx, onState) {
   async function spawn(unitId, team, x, z, customSize = null, weaponId = 'none') {
     const def = UNITS.find((u) => u.id === unitId) || UNITS[0];
     const { mesh, clips } = await loadModel(def.file);
-    const targetH = customSize || def.size || 1.4, sc = Math.min(3.2, Math.max(0.55, targetH * 0.58));
+    const targetH = customSize || def.size || 1.4, sc = Math.min(3.4, Math.max(0.55, targetH * 0.58));
     mesh.scale.setScalar(sc); mesh.position.set(x, 0, z); mesh.rotation.y = team === 'blue' ? Math.PI : 0;
-    const isJohnny = def.id === 'hero_johnny' || def.id === 'johnny', jCol = team === 'blue' ? state.johnnyColor : 0xff1aff;
+    const isJohnny = def.file === 'Johnny Unleashed.glb', jCol = team === 'blue' ? state.johnnyColor : 0xff1aff;
     let tag = null;
-    if (isJohnny) { addJohnnySpikes(mesh, jCol); tag = makeNameTag(getJohnnyTitle(1), jCol); mesh.add(tag.sp); sfx.play('johnnyEntrance'); }
+    if (isJohnny) { addJohnnySpikes(mesh, jCol); tag = makeNameTag(def.id === 'titan_johnny' ? '🔥 TITAN JOHNNY' : def.id === 'johnny' ? '👑 COLOSSAL JOHNNY' : '⭐ JOHNNY', jCol); mesh.add(tag.sp); sfx.play('johnnyEntrance'); }
     const wpn = attachWeapon(mesh, weaponId);
     let mixer = null, actions = {};
     if (clips.length) {
@@ -131,8 +129,9 @@ export function createBattleManager(scene, sfx, onState) {
     hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = 2.1; mesh.add(hpBg); scene.add(mesh);
     const maxHp = Math.round((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult : 1) * (customSize ? 2.6 : 1));
     const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : 1));
-    const fObj = { id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: 1, atkCount: 0, specCount: 0, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd, sc: targetH, cd: 0, boss: !!def.boss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
-    if (isJohnny) updateJohnnyRank(fObj, Math.max(1, Math.round((state.dmgMult - 1) * 10) + 1));
+    const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : 1;
+    const fObj = { id: def.id, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, vetLvl: startLvl, atkCount: 0, specCount: 0, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, hp: maxHp, maxHp, dmg, spd: def.spd, sc: targetH, cd: 0, boss: !!def.boss, range: wpn.range || (def.role === 'ranged' ? 11 : 0), wColor: wpn.color };
+    if (isJohnny) updateJohnnyRank(fObj, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
     fighters.push(fObj); onState(state, fighters);
   }
   function regroupBlues() {
@@ -141,7 +140,7 @@ export function createBattleManager(scene, sfx, onState) {
       if (f.team !== 'blue') continue;
       const col = (idx % 6) - 2.5, row = Math.floor(idx / 6); idx++; f.vetLvl++;
       f.mesh.position.set(col * 2.6, 0, 11 + row * 2.5); f.mesh.rotation.set(0, Math.PI, 0);
-      f.mesh.scale.setScalar(Math.min(f.baseScale * 1.45, f.baseScale * (1 + (f.vetLvl - 1) * 0.04)));
+      f.mesh.scale.setScalar(Math.min(f.baseScale * 2.0, f.baseScale * (1 + (f.vetLvl - 1) * 0.07)));
       f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.4));
       const pct = f.hp / f.maxHp; f.hpFill.scale.x = pct; f.hpFill.position.x = -(1 - pct) * 0.52;
     }
@@ -175,6 +174,7 @@ export function createBattleManager(scene, sfx, onState) {
       clearTeam('red');
       for (const f of fighters) if (f.team === 'blue') {
         f.vetLvl++; f.maxHp = Math.round(f.maxHp * 1.18); f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.6)); f.dmg = Math.round(f.dmg * 1.18);
+        f.mesh.scale.setScalar(Math.min(f.baseScale * 2.0, f.baseScale * (1 + (f.vetLvl - 1) * 0.07)));
         const pct = f.hp / f.maxHp; f.hpFill.scale.x = pct; f.hpFill.position.x = -(1 - pct) * 0.52;
         if (f.isJohnny) updateJohnnyRank(f, state.survWave);
       }
@@ -184,7 +184,7 @@ export function createBattleManager(scene, sfx, onState) {
     else if (state.survWave === 10) { jobs.push(spawn('yeti_alpha', 'red', -4, -18, 2.9)); jobs.push(spawn('blue_demon', 'red', 4, -18, 2.9)); }
     else if (state.survWave >= 15 && state.survWave % 5 === 0) { jobs.push(spawn('johnny', 'red', 0, -20, 4.2)); jobs.push(spawn('dragon_evo', 'red', -6, -18, 2.8)); }
     const count = 6 + state.survWave * 3;
-    const pool = UNITS.filter((u) => !u.boss && u.id !== 'hero_johnny' && u.minWave <= Math.min(14, state.survWave * 2));
+    const pool = UNITS.filter((u) => !u.boss && !u.file.includes('Johnny') && u.minWave <= Math.min(14, state.survWave * 2));
     for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 18, Math.sin(ang) * 18)); }
     await Promise.all(jobs); state.running = true; onState(state, fighters);
   }
