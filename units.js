@@ -4,6 +4,7 @@ export const UNITS = [
   { id: 'chicken', name: 'Battle Chicken [⚡]', file: 'Chicken.glb', hp: 55, dmg: 14, spd: 4.7, cost: 20, size: 1.25, minWave: 1, role: 'fast' },
   { id: 'birb', name: 'Birb [⚡]', file: 'Birb.glb', hp: 50, dmg: 13, spd: 4.9, cost: 20, size: 1.2, minWave: 1, role: 'fast' },
   { id: 'pigeon', name: 'Pigeon [⚡]', file: 'Pigeon.glb', hp: 55, dmg: 13, spd: 4.8, cost: 20, size: 1.2, minWave: 1, role: 'fast' },
+  { id: 'hero_johnny', name: '⭐ Hero Johnny [⚔️]', file: 'Johnny Unleashed.glb', hp: 240, dmg: 35, spd: 3.7, cost: 120, size: 1.95, minWave: 1, role: 'fighter' },
   { id: 'bunny', name: 'Turbo Bunny [⚡]', file: 'Bunny.glb', hp: 65, dmg: 16, spd: 5.0, cost: 25, size: 1.3, minWave: 2, role: 'fast' },
   { id: 'cat', name: 'Ninja Cat [⚡]', file: 'Cat.glb', hp: 75, dmg: 19, spd: 4.8, cost: 30, size: 1.35, minWave: 2, role: 'fast' },
   { id: 'frog', name: 'Hopper Frog [🛡️]', file: 'Frog.glb', hp: 95, dmg: 15, spd: 3.6, cost: 30, size: 1.35, minWave: 2, role: 'tank' },
@@ -12,11 +13,11 @@ export const UNITS = [
   { id: 'spiky_blob', name: 'Spiky Blob [🛡️]', file: 'Green Spiky Blob.glb', hp: 110, dmg: 15, spd: 2.8, cost: 30, size: 1.35, minWave: 3, role: 'tank' },
   { id: 'mushnub', name: 'Mushnub [🛡️]', file: 'Mushnub.glb', hp: 115, dmg: 15, spd: 2.6, cost: 35, size: 1.4, minWave: 3, role: 'tank' },
   { id: 'glub', name: 'Glub [⚔️]', file: 'Glub.glb', hp: 100, dmg: 18, spd: 3.0, cost: 35, size: 1.4, minWave: 3, role: 'fighter' },
+  { id: 'titan_johnny', name: '🔥 Titan Johnny [👑]', file: 'Johnny Unleashed.glb', hp: 560, dmg: 72, spd: 3.8, cost: 260, size: 2.85, minWave: 4, role: 'fighter' },
   { id: 'armabee', name: 'Armabee [⚡]', file: 'Armabee.glb', hp: 85, dmg: 22, spd: 4.6, cost: 40, size: 1.45, minWave: 4, role: 'fast' },
   { id: 'cactoro', name: 'Cactoro [🛡️]', file: 'Cactoro.glb', hp: 165, dmg: 20, spd: 2.5, cost: 45, size: 1.6, minWave: 4, role: 'tank' },
   { id: 'hywirl', name: 'Hywirl [⚡]', file: 'Hywirl.glb', hp: 110, dmg: 25, spd: 4.2, cost: 50, size: 1.5, minWave: 4, role: 'fast' },
   { id: 'squidle', name: 'Squidle [🔮]', file: 'Squidle.glb', hp: 115, dmg: 26, spd: 3.4, cost: 50, size: 1.55, minWave: 4, role: 'ranged' },
-  { id: 'hero_johnny', name: '⭐ Hero Johnny [⚔️]', file: 'Johnny Unleashed.glb', hp: 240, dmg: 35, spd: 3.7, cost: 120, size: 1.95, minWave: 1, role: 'fighter' },
   { id: 'mushnub_evo', name: 'Mushnub Evo [🛡️]', file: 'Mushnub Evolved.glb', hp: 195, dmg: 24, spd: 2.8, cost: 60, size: 1.75, minWave: 5, role: 'tank' },
   { id: 'glub_evo', name: 'Glub Evo [⚔️]', file: 'Glub Evolved.glb', hp: 170, dmg: 29, spd: 3.2, cost: 65, size: 1.75, minWave: 5, role: 'fighter' },
   { id: 'armabee_evo', name: 'Armabee Evo [⚡]', file: 'Armabee Evolved.glb', hp: 145, dmg: 34, spd: 4.8, cost: 70, size: 1.75, minWave: 5, role: 'fast' },
@@ -29,6 +30,7 @@ export const UNITS = [
   { id: 'ninja', name: 'Ninja [⚡]', file: 'Ninja.glb', hp: 135, dmg: 38, spd: 4.9, cost: 70, size: 1.75, minWave: 7, role: 'fast' },
   { id: 'ninja_alt', name: 'Shadow Ninja [⚡]', file: 'Ninja-xGYmeDpfTu.glb', hp: 165, dmg: 45, spd: 5.1, cost: 85, size: 1.85, minWave: 7, role: 'fast' },
   { id: 'wizard', name: 'Wizard [🔮]', file: 'Wizard.glb', hp: 130, dmg: 42, spd: 3.1, cost: 75, size: 1.8, minWave: 7, role: 'ranged' },
+  { id: 'johnny', name: '👑 Colossal Johnny [👑]', file: 'Johnny Unleashed.glb', hp: 1350, dmg: 140, spd: 3.9, cost: 450, size: 3.9, boss: true, minWave: 8, role: 'fighter' },
   { id: 'orc', name: 'Orc [⚔️]', file: 'Orc.glb', hp: 200, dmg: 32, spd: 3.1, cost: 80, size: 1.95, minWave: 8, role: 'fighter' },
   { id: 'orc_enemy', name: 'Orc Berserker [⚔️]', file: 'Orc Enemy.glb', hp: 220, dmg: 37, spd: 3.2, cost: 90, size: 2.0, minWave: 8, role: 'fighter' },
   { id: 'goleling', name: 'Goleling [🛡️]', file: 'Goleling.glb', hp: 270, dmg: 28, spd: 2.3, cost: 85, size: 1.95, minWave: 8, role: 'tank' },
@@ -47,11 +49,10 @@ export const UNITS = [
   { id: 'demon_alt', name: 'Arch Demon [⚔️]', file: 'Demon-LnfIziKv4o.glb', hp: 440, dmg: 70, spd: 3.6, cost: 185, size: 2.35, minWave: 13, role: 'fighter' },
   { id: 'yeti', name: 'Yeti [🛡️]', file: 'Yeti.glb', hp: 430, dmg: 56, spd: 2.9, cost: 160, size: 2.35, minWave: 13, role: 'tank' },
   { id: 'dragon', name: 'Dragon [🔮]', file: 'Dragon.glb', hp: 420, dmg: 66, spd: 3.9, cost: 175, size: 2.4, minWave: 13, role: 'ranged' },
-  { id: 'dragon_evo', name: 'Dragon Evo [🔮]', file: 'Dragon Evolved.glb', hp: 580, dmg: 88, spd: 4.1, cost: 240, size: 2.65, minWave: 14, role: 'ranged' },
+  { id: 'dragon_evo', name: 'Dragon Evolved [🔮]', file: 'Dragon Evolved.glb', hp: 580, dmg: 88, spd: 4.1, cost: 240, size: 2.65, minWave: 14, role: 'ranged' },
   { id: 'mush_king', name: 'Mushroom King [👑]', file: 'Mushroom King.glb', hp: 580, dmg: 65, spd: 2.6, cost: 210, size: 2.5, boss: true, minWave: 14, role: 'tank' },
   { id: 'yeti_alpha', name: 'Alpha Yeti [👑]', file: 'Yeti-ceRHrn8HHE.glb', hp: 680, dmg: 82, spd: 3.1, cost: 250, size: 2.65, boss: true, minWave: 14, role: 'tank' },
-  { id: 'blue_demon', name: 'Blue Demon [👑]', file: 'Blue Demon.glb', hp: 700, dmg: 88, spd: 3.4, cost: 260, size: 2.65, boss: true, minWave: 15, role: 'fighter' },
-  { id: 'johnny', name: 'Colossal Johnny [👑]', file: 'Johnny Unleashed.glb', hp: 1600, dmg: 155, spd: 3.8, cost: 450, size: 3.6, boss: true, locked: true, minWave: 15, role: 'fighter' }
+  { id: 'blue_demon', name: 'Blue Demon [👑]', file: 'Blue Demon.glb', hp: 700, dmg: 88, spd: 3.4, cost: 260, size: 2.65, boss: true, minWave: 15, role: 'fighter' }
 ];
 export const WAVES = [
   { wave: 1, title: 'Wave 1: Blob Swarm', coins: 75, enemies: [['pink_blob', 4], ['green_blob', 3]] },
@@ -68,5 +69,5 @@ export const WAVES = [
   { wave: 12, title: 'Wave 12: Star Invaders', coins: 380, enemies: [['alien', 4], ['alien_alt', 3], ['hywirl', 4], ['squidle', 4]] },
   { wave: 13, title: 'Wave 13: Apex Titans', coins: 440, enemies: [['trex', 2], ['apato', 2], ['goleling_evo', 3], ['alpaking_evo', 3]] },
   { wave: 14, title: 'Wave 14: Dragon Legion', coins: 520, enemies: [['dragon', 3], ['dragon_evo', 2], ['demon_alt', 3], ['ninja_alt', 4]] },
-  { wave: 15, title: 'FINAL BOSS: Colossal Johnny Unleashed', coins: 1000, enemies: [['johnny', 1, 4.4], ['dragon_evo', 2], ['yeti_alpha', 1], ['blue_demon', 1]] }
+  { wave: 15, title: 'FINAL BOSS: Colossal Johnny Unleashed', coins: 1000, enemies: [['johnny', 1, 4.6], ['dragon_evo', 2], ['yeti_alpha', 1], ['blue_demon', 1]] }
 ];
