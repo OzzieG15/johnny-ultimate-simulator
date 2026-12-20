@@ -152,7 +152,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       }
     } else if (move === 2) {
       sfx.play('laser');
-      const beamDist = Math.max(22, f.mesh.position.distanceTo(target.mesh.position) + 4);
+      const beamDist = Math.max(16, f.mesh.position.distanceTo(target.mesh.position) + 4);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, beamDist, 10), new THREE.MeshBasicMaterial({ color: col }));
       const dir = new THREE.Vector3().subVectors(target.mesh.position, f.mesh.position).setY(0).normalize();
       beam.position.copy(f.mesh.position).addScaledVector(dir, beamDist * 0.5); beam.position.y = 1.4 * f.sc;
@@ -209,8 +209,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const dmg = Math.round((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult : enemyMult * (1 + (campScale - 1) * 0.7)));
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 13 : def.id === 'supreme_johnny' ? 15 : 1;
     const strafeDir = (fighters.length % 2 === 0 ? 1 : -1);
-    const baseRange = Math.max(wpn.range || 0, def.role === 'ranged' ? 22 : 0);
-    const f = { id: def.id, wId: weaponId, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, strafeDir, strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, maxHp, hp: maxHp, dmg, spd: def.spd * 0.78, sr: 0, cd: 0, range: baseRange, wColor: wpn.color };
+    const rawRange = Math.max(wpn.range || 0, def.role === 'ranged' ? 10 : 0);
+    const baseRange = rawRange > 0 ? Math.min(10.5, rawRange) : 0;
+    const f = { id: def.id, wId: weaponId, name: def.name, role: def.role || 'fighter', isJohnny, jCol, tag, lastTitle: '', baseScale: sc, sc, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, strafeDir, strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, maxHp, hp: maxHp, dmg, spd: def.spd * 0.85, sr: 0, cd: 0, range: baseRange, wColor: wpn.color };
     if (isJohnny) updateJohnnyRank(f, Math.max(startLvl, Math.round((state.dmgMult - 1) * 10) + 1));
     fighters.push(f); onState(fighters);
   }
@@ -333,8 +334,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       const dirX = dx / Math.max(0.01, dist), dirZ = dz / Math.max(0.01, dist);
       const perpX = -dirZ, perpZ = dirX;
       f.mesh.rotation.y = Math.atan2(dx, dz);
-      const johnnyLongReady = f.isJohnny && (f.atkCount % 2 === 0) && dist <= 18;
-      const reach = johnnyLongReady ? 18 : Math.max(1.2 * (f.sc + target.sc) * 0.42, f.range || 0);
+      const johnnyLongReady = f.isJohnny && f.atkCount > 0 && (f.atkCount % 2 === 0) && dist <= 10.5;
+      const meleeReach = 1.35 * (f.sc + target.sc) * 0.48;
+      const reach = johnnyLongReady ? 10.5 : Math.max(meleeReach, f.range || 0);
       let vx = 0, vz = 0;
       if (f.dodgeTimer > 0) {
         vx = perpX * f.spd * 2.4 * f.dodgeDir;
@@ -342,16 +344,16 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       } else if (dist > reach) {
         f.moving = true;
         if (f.mixer && f.curAnim !== 'run' && f.actions.run) { f.actions.run.reset().fadeIn(0.15).play(); f.curAnim = 'run'; }
-        const weave = Math.sin(now * (f.role === 'fast' ? 2.4 : 1.5) + f.strafePhase) * (f.role === 'fast' ? 0.65 : 0.35) * f.strafeDir;
+        const weave = Math.sin(now * (f.role === 'fast' ? 2.4 : 1.5) + f.strafePhase) * (f.role === 'fast' ? 0.55 : 0.3) * f.strafeDir;
         vx = (dirX + perpX * weave) * f.spd;
         vz = (dirZ + perpZ * weave) * f.spd;
       } else {
         f.moving = false; if (f.specTimer <= 0) f.mesh.position.y = 0;
         if (f.mixer && f.curAnim !== 'atk' && f.actions.atk) { f.actions.atk.reset().fadeIn(0.15).play(); f.curAnim = 'atk'; }
         const circle = Math.sin(now * 1.2 + f.strafePhase) * 0.45 * f.strafeDir;
-        const kite = (f.range > 10 && dist < 5.5) ? -0.35 : 0;
-        vx = (perpX * circle + dirX * kite) * f.spd;
-        vz = (perpZ * circle + dirZ * kite) * f.spd;
+        const advanceBias = (f.range > 0 && dist > 6.5) ? 0.25 : 0;
+        vx = (perpX * circle + dirX * advanceBias) * f.spd;
+        vz = (perpZ * circle + dirZ * advanceBias) * f.spd;
         f.cd -= dt;
         if (f.cd <= 0) {
           f.cd = f.isJohnny ? 0.95 : (f.range > 0 ? 1.25 : 1.05); f.lunge = 1.0; f.atkCount++;
