@@ -400,25 +400,20 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     }
     if (!state.running) return;
     const now = performance.now() * 0.0018;
-    const blueCount = fighters.filter((x) => x.team === 'blue' && x.hp > 0).length;
-    const redCount = fighters.filter((x) => x.team === 'red' && x.hp > 0).length;
     for (const f of [...fighters]) {
       if (f.hp <= 0) continue;
-      let target = null, best = Infinity, targetCrowd = 0;
-      const myCount = f.team === 'blue' ? blueCount : redCount;
-      const foeCount = f.team === 'blue' ? redCount : blueCount;
-      const outnumbered = myCount < foeCount;
+      let target = null, best = Infinity;
       const hurtGiant = !f.isJohnny ? fighters.find((a) => a.team === f.team && a.hp > 0 && a.isJohnny && a.sc >= 1.5 && a.hp < a.maxHp * 0.8) : null;
       for (const o of fighters) {
         if (o.team !== f.team && o.hp > 0) {
           let score = f.mesh.position.distanceTo(o.mesh.position);
           let crowd = 0;
-          for (const ally of fighters) { if (ally !== o && ally.team === o.team && ally.hp > 0 && ally.mesh.position.distanceTo(o.mesh.position) < 4.5) crowd++; }
-          if (f.sc < 1.5 && crowd >= 2) score += crowd * 3.2;
+          for (const ally of fighters) { if (ally !== o && ally.team === o.team && ally.hp > 0 && ally.mesh.position.distanceTo(o.mesh.position) < 3.6) crowd++; }
+          if (f.sc < 1.5 && crowd >= 2) score += crowd * 0.9;
           if (hurtGiant && o.mesh.position.distanceTo(hurtGiant.mesh.position) < 5.0) score *= 0.68;
           if (f.role === 'fast' && o.role === 'ranged') score *= 0.65;
           if (o.hp / o.maxHp < 0.4 && score < 12) score *= 0.72;
-          if (score < best) { best = score; target = o; targetCrowd = crowd; }
+          if (score < best) { best = score; target = o; }
         }
       }
       if (!target) continue;
@@ -427,11 +422,10 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       const perpX = -dirZ, perpZ = dirX;
       if (f.specTimer <= 0) f.mesh.rotation.y = Math.atan2(dx, dz);
       const johnnyLongReady = f.isJohnny && (f.atkCount % 2 === 0) && dist <= 13.5;
-      const meleeReach = 1.55 * (f.sc + target.sc) * 0.52;
+      const meleeReach = 1.65 * (f.sc + target.sc) * 0.54;
       const reach = johnnyLongReady ? 13.5 : Math.max(meleeReach, f.range || 0);
       f.cd = Math.max(0, f.cd - dt);
       let vx = 0, vz = 0;
-      const facingSwarm = f.sc < 1.45 && f.role !== 'tank' && (outnumbered || targetCrowd >= 2);
       if (f.dodgeTimer > 0) {
         vx = perpX * f.spd * 2.6 * f.dodgeDir;
         vz = perpZ * f.spd * 2.6 * f.dodgeDir;
@@ -439,20 +433,18 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         f.moving = true;
         const moveAct = f.actions.run || (f.isJohnny ? f.actions.atk : f.actions.idle);
         if (f.mixer && f.curAnim !== 'run' && moveAct) { moveAct.reset().fadeIn(0.15).play(); f.curAnim = 'run'; }
-        const flankBias = facingSwarm ? 0.78 * f.strafeDir : (f.role === 'fast' || (f.isJohnny && f.sc < 1.2)) ? 0.55 * f.strafeDir : Math.sin(now * 1.4 + f.strafePhase) * 0.3 * f.strafeDir;
-        const forwardScale = facingSwarm ? 0.72 : 1.0;
-        vx = (dirX * forwardScale + perpX * flankBias) * f.spd;
-        vz = (dirZ * forwardScale + perpZ * flankBias) * f.spd;
+        const flankBias = (f.role === 'fast' || (f.isJohnny && f.sc < 1.2)) ? 0.52 * f.strafeDir : Math.sin(now * 1.4 + f.strafePhase) * 0.28 * f.strafeDir;
+        vx = (dirX + perpX * flankBias) * f.spd;
+        vz = (dirZ + perpZ * flankBias) * f.spd;
       } else {
         f.moving = false; if (f.specTimer <= 0) f.mesh.position.y = 0;
         if (f.mixer && f.curAnim !== 'atk' && f.actions.atk) { f.actions.atk.reset().fadeIn(0.15).play(); f.curAnim = 'atk'; }
-        const circle = (facingSwarm ? 0.85 : Math.sin(now * 1.2 + f.strafePhase) * 0.55) * f.strafeDir;
-        const hasLongRange = f.range > 0 || johnnyLongReady;
-        const kite = (hasLongRange && dist < 9.5) ? -0.68 : (facingSwarm && dist < meleeReach * 1.15) ? -0.62 : (!hasLongRange && dist < meleeReach * 0.72) ? -0.35 : 0;
-        vx = (perpX * circle + dirX * kite) * f.spd;
-        vz = (perpZ * circle + dirZ * kite) * f.spd;
+        const circle = Math.sin(now * 1.2 + f.strafePhase) * 0.35 * f.strafeDir;
+        const rangedStepBack = (f.range > 0 && dist < 5.5) ? -0.45 : 0;
+        vx = (perpX * circle + dirX * rangedStepBack) * f.spd;
+        vz = (perpZ * circle + dirZ * rangedStepBack) * f.spd;
         if (f.cd <= 0) {
-          f.cd = f.isJohnny ? 1.25 : (f.range > 0 ? 1.55 : 1.32); f.lunge = 1.0; f.atkCount++;
+          f.cd = f.isJohnny ? 1.15 : (f.range > 0 ? 1.45 : 1.22); f.lunge = 1.0; f.atkCount++;
           let hitDmg = getEffectiveDmg(f);
           const isSpecial = f.isJohnny && f.atkCount % 2 === 1;
           if (isSpecial) { triggerJohnnySpecial(f, target); hitDmg = Math.round(hitDmg * 1.45); }
