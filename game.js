@@ -264,7 +264,14 @@ async function deployAt(x, z) {
   if (appMode === 'campaign') battle.state.coins -= totalCost;
   else if (appMode === 'pvp') { pvpCoins -= totalCost; pvpDraft.push({ u: u.id, w: w.id, x, z }); }
   await battle.spawn(u.id, team, x, z, null, w.id);
-  spinUnit = battle.fighters[battle.fighters.length - 1]; spinLeft = Math.PI * 2; manualCamTimer = 0; sfx.play('laser');
+  const fundsLeft = appMode === 'campaign' ? battle.state.coins : appMode === 'pvp' ? pvpCoins : 999;
+  const minUnitCost = Math.min(...UNITS.map((x) => x.cost));
+  if (fundsLeft < minUnitCost) {
+    spinUnit = null; spinLeft = 0; manualCamTimer = 0;
+  } else {
+    spinUnit = battle.fighters[battle.fighters.length - 1]; spinLeft = Math.PI * 1.1; manualCamTimer = 0;
+  }
+  sfx.play('laser');
   updateHud();
 }
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -378,8 +385,10 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const showSurvivors = !battle.state.running && (battle.state.waveWon || battle.state.waveLost || (appMode === 'pvp' && battle.fighters.length > 0 && !(battle.fighters.some((f) => f.team === 'blue') && battle.fighters.some((f) => f.team === 'red'))));
+  const minUnitCost = Math.min(...UNITS.map((x) => x.cost));
+  const outOfCoinsPreFight = !battle.state.running && !showSurvivors && ((appMode === 'campaign' && battle.state.coins < minUnitCost && battle.fighters.some((f) => f.team === 'blue')) || (appMode === 'pvp' && pvpCoins < minUnitCost && pvpDraft.length > 0));
   if (!battle.state.running && spinLeft > 0 && spinUnit) {
-    spinLeft = Math.max(0, spinLeft - dt * 2.1);
+    spinLeft = Math.max(0, spinLeft - dt * 2.6);
     const p = spinUnit.mesh.position, r = 5.5 * spinUnit.sc * 1.25;
     const endAngle = spinUnit.team === 'red' ? Math.PI : 0;
     const angle = endAngle + spinLeft;
@@ -387,8 +396,8 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     camera.position.set(p.x + Math.sin(angle) * r, 2.5 * spinUnit.sc * 0.7, p.z + Math.cos(angle) * r);
   } else if (manualCamTimer > 0) {
     manualCamTimer -= dt;
-  } else if ((battle.state.running || showSurvivors) && battle.fighters.length && appMode !== 'lab') {
-    const myTeam = (appMode === 'pvp' && pvp.getRole() === 'red') ? 'red' : 'blue';
+  } else if ((battle.state.running || showSurvivors || outOfCoinsPreFight) && battle.fighters.length && appMode !== 'lab') {
+    const myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam) === 'red') ? 'red' : 'blue';
     const dir = myTeam === 'red' ? -1 : 1;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.2;
     for (const f of battle.fighters) {
