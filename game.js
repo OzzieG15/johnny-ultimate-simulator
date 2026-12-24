@@ -123,11 +123,11 @@ const modeSel = mkSel(topBar, modeList, async (idx) => {
   spinLeft = 0; manualCamTimer = 0; overlay.style.display = 'none';
   teamBtn.style.display = appMode === 'sandbox' ? 'block' : 'none'; bossBtn.style.display = appMode === 'sandbox' ? 'block' : 'none';
   pvpBar.style.display = appMode === 'pvp' ? 'flex' : 'none';
-  unitSel.style.display = (appMode === 'lab' || appMode === 'survival') ? 'none' : 'block';
+  unitSel.style.display = appMode === 'lab' ? 'none' : 'block';
   pickRow.style.display = appMode === 'lab' ? 'none' : 'flex'; battleBar.style.display = appMode === 'lab' ? 'none' : 'flex';
   labBar.style.display = appMode === 'lab' ? 'flex' : 'none'; bossLab.setVisible(appMode === 'lab');
   if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; arenaSel.style.display = arenaList.length ? 'block' : 'none'; camera.position.set(0, 6, 11); status.textContent = '🧬 Customize Johnny & Test Ultimates!'; }
-  else if (appMode === 'survival') { dropZone.visible = false; arenaSel.style.display = 'none'; await battle.startSurvival(true); }
+  else if (appMode === 'survival') { dropZone.visible = false; arenaSel.style.display = 'none'; refreshUnitList(); await battle.startSurvival(true); }
   else if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; spawnTeam = 'blue'; dropZone.rotation.y = 0; resetCam(false); refreshUnitList(); arenaSel.style.display = 'none'; status.textContent = '📡 Tap Host (Blue) or Enter Code (Red)!'; }
   else if (appMode === 'sandbox') { battle.clearTeam(); resetCam(); refreshUnitList(); updateHud(); status.textContent = '🧪 Sandbox: Tap Floor or Spawn Bosses!'; }
   else { battle.state.wave = 1; dropZone.rotation.y = 0; refreshUnitList(); await battle.loadWave(battle.state.wave); resetCam(false); }
@@ -183,10 +183,36 @@ const dock = document.createElement('div');
 dock.style.cssText = 'position:fixed;bottom:10px;left:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:20;';
 document.body.appendChild(dock);
 const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(pickRow);
-const unitSel = mkSel(pickRow, [], () => { refreshPickers(); });
+const unitSel = mkSel(pickRow, [], async () => {
+  const uIdx = Number(unitSel.value);
+  if (uIdx >= 0 && UNITS[uIdx] && appMode === 'survival') {
+    battle.state.survivalUnit = UNITS[uIdx].id;
+    await battle.startSurvival(true);
+    const blue = battle.fighters.find((f) => f.team === 'blue');
+    if (blue && blue.id !== UNITS[uIdx].id) {
+      const wId = battle.state.survivalWpn || 'none';
+      battle.clearTeam('blue');
+      await battle.spawn(UNITS[uIdx].id, 'blue', 0, 2, null, wId);
+    }
+  }
+  refreshPickers();
+});
 const wpnSel = mkSel(pickRow, [], async () => {
   const wIdx = Number(wpnSel.value);
-  if (wIdx >= 0 && WEAPONS[wIdx]) { battle.state.survivalWpn = WEAPONS[wIdx].id; if (appMode === 'survival') await battle.startSurvival(true); }
+  if (wIdx >= 0 && WEAPONS[wIdx]) {
+    battle.state.survivalWpn = WEAPONS[wIdx].id;
+    if (appMode === 'survival') {
+      await battle.startSurvival(true);
+      const uIdx = Number(unitSel.value);
+      if (uIdx >= 0 && UNITS[uIdx]) {
+        const blue = battle.fighters.find((f) => f.team === 'blue');
+        if (blue && blue.id !== UNITS[uIdx].id) {
+          battle.clearTeam('blue');
+          await battle.spawn(UNITS[uIdx].id, 'blue', 0, 2, null, WEAPONS[wIdx].id);
+        }
+      }
+    }
+  }
   refreshPickers();
 });
 const getAvailableCoins = () => appMode === 'campaign' ? battle.state.coins : appMode === 'pvp' ? pvpCoins : Infinity;
@@ -201,7 +227,6 @@ function saveGame(s) {
 function refreshPickers() {
   const coins = getAvailableCoins(), limited = Number.isFinite(coins), coinPrefix = limited ? `🪙 Coins: $${coins}` : '🪙 Coins: ∞';
   const prevU = Number(unitSel.value), prevW = Number(wpnSel.value);
-  const curWCost = (limited && appMode !== 'survival' && prevW >= 0 && WEAPONS[prevW] && WEAPONS[prevW].cost <= coins) ? WEAPONS[prevW].cost : 0;
   unitSel.innerHTML = '';
   const uHeader = document.createElement('option'); uHeader.value = '-1'; uHeader.disabled = true; uHeader.style.color = '#facc15'; uHeader.textContent = `${coinPrefix} — Pick Monster`;
   unitSel.appendChild(uHeader);
@@ -209,10 +234,10 @@ function refreshPickers() {
   UNITS.forEach((u, i) => {
     const locked = appMode === 'campaign' && ((u.minWave || 1) > battle.state.wave || (u.locked && !battle.state.unlockedJohnny));
     if (locked && (u.minWave || 1) > battle.state.wave + 2) return;
-    const cantAfford = limited && (u.cost + curWCost) > coins;
+    const cantAfford = limited && u.cost > coins;
     const o = document.createElement('option'); o.value = i; o.disabled = locked || cantAfford;
     if (o.disabled) o.style.color = '#64748b';
-    o.textContent = locked ? `🔒 ${u.name} (Wave ${u.minWave})` : cantAfford ? `🚫 $${u.cost} ${u.name}` : `$${u.cost} ${u.name}`;
+    o.textContent = locked ? `🔒 ${u.name} (Wave ${u.minWave})` : cantAfford ? `🚫 $${u.cost} ${u.name}` : appMode === 'survival' ? u.name : `$${u.cost} ${u.name}`;
     unitSel.appendChild(o);
     if (!o.disabled && firstAffordableU === -1) firstAffordableU = i;
   });
@@ -230,7 +255,7 @@ function refreshPickers() {
     const cantAfford = limited && appMode !== 'survival' && (w.cost + activeUCost) > coins;
     const o = document.createElement('option'); o.value = i; o.disabled = cantAfford;
     if (o.disabled) o.style.color = '#64748b';
-    o.textContent = cantAfford ? `🚫 $${w.cost} ${w.name}` : `$${w.cost} ${w.name}`;
+    o.textContent = cantAfford ? `🚫 $${w.cost} ${w.name}` : appMode === 'survival' ? w.name : `$${w.cost} ${w.name}`;
     wpnSel.appendChild(o);
     if (!o.disabled && firstAffordableW === -1) firstAffordableW = i;
   });
@@ -245,12 +270,14 @@ function updateHud() {
   const s = battle.state, w = WAVES[s.wave - 1] || WAVES[0], reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
   coinPill.style.display = appMode === 'campaign' || appMode === 'pvp' ? 'inline-block' : 'none';
   coinPill.textContent = appMode === 'campaign' ? `🪙 $${s.coins}` : appMode === 'pvp' ? `🪙 $${pvpCoins}` : `🪙 $${s.coins}`;
-  topBar.style.display = s.running ? 'none' : 'flex'; dock.style.display = s.running ? 'none' : 'flex';
+  topBar.style.display = s.running ? 'none' : 'flex';
+  dock.style.display = (s.running && appMode !== 'survival') ? 'none' : 'flex';
+  pickRow.style.display = appMode === 'lab' ? 'none' : 'flex';
   stopBtn.style.display = s.running ? 'block' : 'none';
   pvpBar.style.display = (!s.running && appMode === 'pvp') ? 'flex' : 'none';
-  if (s.running) { drawer.style.display = 'none'; overlay.style.display = 'none'; }
+  if (s.running && appMode !== 'survival') { drawer.style.display = 'none'; overlay.style.display = 'none'; }
   modeSel.style.display = s.running ? 'none' : 'block';
-  unitSel.style.display = appMode === 'survival' ? 'none' : 'block';
+  unitSel.style.display = appMode === 'lab' ? 'none' : 'block';
   dropZone.visible = !s.running && (appMode === 'campaign' || appMode === 'pvp');
   arenaSel.style.display = (!s.running && !arenaPicked && appMode !== 'survival' && arenaList.length) ? 'block' : 'none';
   const canPickFreeSkin = appMode === 'sandbox' || (appMode === 'campaign' && s.skinUnlocked);
