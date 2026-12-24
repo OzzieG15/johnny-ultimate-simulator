@@ -410,9 +410,9 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     if (swoopLeft <= 0 && onSwoopDone) { const cb = onSwoopDone; onSwoopDone = null; cb(); }
   } else if (manualCamTimer > 0) { manualCamTimer -= dt; }
   else if (battle.state.finisher && appMode !== 'lab') {
-    const fin = battle.state.finisher, dir = ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue') === 'red' ? -1 : 1, zoomDist = Math.max(5.5, fin.sc * 3.6);
-    camGoal.set(fin.x, fin.y, fin.z); clampCamInside(posGoal.set(fin.x, fin.y + 3.6 + fin.sc * 0.4, fin.z + zoomDist * dir));
-    controls.target.lerp(camGoal, dt * 4.5); camera.position.lerp(posGoal, dt * 3.8);
+    const fin = battle.state.finisher, dir = ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue') === 'red' ? -1 : 1, zoomDist = Math.max(4.6, fin.sc * 2.6);
+    camGoal.set(fin.x, fin.y, fin.z); clampCamInside(posGoal.set(fin.x, fin.y + 2.4 + fin.sc * 0.35, fin.z + zoomDist * dir));
+    controls.target.lerp(camGoal, Math.min(1, dt * 8.5)); camera.position.lerp(posGoal, Math.min(1, dt * 7.5));
   } else if ((battle.state.running || showSurvivors) && battle.fighters.length && appMode !== 'lab') {
     const myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue', dir = myTeam === 'red' ? -1 : 1;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.1;
