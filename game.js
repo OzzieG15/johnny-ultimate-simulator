@@ -38,7 +38,7 @@ hudTitle.addEventListener('click', () => {
   }
 });
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 300);
-camera.position.set(0, 26.5, 17.4);
+camera.position.set(0, 14.5, 13.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = true; renderer.domElement.style.touchAction = 'none';
@@ -48,7 +48,7 @@ controls.target.set(0, 0.5, 1.5); controls.enableDamping = true;
 controls.minDistance = 4.0; controls.maxDistance = 38; controls.maxPolarAngle = Math.PI * 0.48;
 const clampCamInside = (v) => { v.x = Math.max(-14.5, Math.min(14.5, v.x)); v.y = Math.max(4.5, Math.min(28.0, v.y)); v.z = Math.max(-17.4, Math.min(17.4, v.z)); return v; };
 const getAllBounds = () => {
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.2;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 0.65;
   for (const f of battle.fighters) {
     const p = f.mesh.position, pad = f.sc * 1.1;
     if (p.x - pad < minX) minX = p.x - pad; if (p.x + pad > maxX) maxX = p.x + pad;
@@ -61,22 +61,28 @@ const triggerSquadSwoop = (onDone = null) => {
   const myTeam = ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) || (appMode === 'sandbox' && spawnTeam === 'red')) ? 'red' : 'blue';
   const squad = battle.fighters.filter((f) => f.team === myTeam);
   if (!squad.length) { if (onDone) onDone(); return; }
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.2;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 0.65;
   for (const f of squad) { const p = f.mesh.position, pad = f.sc; minX = Math.min(minX, p.x - pad); maxX = Math.max(maxX, p.x + pad); minZ = Math.min(minZ, p.z - pad); maxZ = Math.max(maxZ, p.z + pad); maxSc = Math.max(maxSc, f.sc); }
   swoopCx = Math.max(-5, Math.min(5, (minX + maxX) * 0.5));
   swoopCz = myTeam === 'red' ? Math.max(-10, Math.min(-6, (minZ + maxZ) * 0.5)) : Math.max(6, Math.min(10, (minZ + maxZ) * 0.5));
-  swoopR = Math.max(6.0, Math.min(8.5, Math.max(5.0, maxX - minX) * 0.6));
-  swoopH = Math.max(6.5, 5.2 + maxSc * 0.8); swoopEndAngle = myTeam === 'red' ? Math.PI : 0; swoopLeft = Math.PI * 2; onSwoopDone = onDone; manualCamTimer = 0;
+  swoopR = Math.max(4.8, Math.min(8.5, Math.max(4.2, maxX - minX) * 0.58));
+  swoopH = Math.max(4.8, 3.8 + maxSc * 0.9); swoopEndAngle = myTeam === 'red' ? Math.PI : 0; swoopLeft = Math.PI * 2; onSwoopDone = onDone; manualCamTimer = 0;
 };
 const resetCam = (forcedRed = null) => {
   swoopLeft = 0; onSwoopDone = null;
   const myTeam = forcedRed !== null ? (forcedRed ? 'red' : 'blue') : ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) || (appMode === 'sandbox' && spawnTeam === 'red') ? 'red' : 'blue');
-  const dir = myTeam === 'red' ? -1 : 1, b = getAllBounds();
-  let cx = 0, maxSc = 1.4, widthX = 14.0;
-  if (b.count) { cx = Math.max(-3, Math.min(3, (b.minX + b.maxX) * 0.5)); widthX = Math.max(12.0, b.maxX - b.minX); maxSc = b.maxSc; }
-  const camY = innerWidth < innerHeight ? Math.max(25.5, Math.min(28.0, 21.5 + widthX * 0.28 + maxSc * 0.6)) : 19.5;
-  controls.enableDamping = false; controls.target.set(cx, 0.5, 1.5 * dir);
-  clampCamInside(camera.position.set(cx, camY, 17.4 * dir));
+  const dir = myTeam === 'red' ? -1 : 1, b = getAllBounds(), portrait = innerWidth < innerHeight;
+  let cx = 0, cz = 1.5 * dir, maxSc = 0.85, spread = 12.0;
+  if (b.count) {
+    cx = Math.max(-4, Math.min(4, (b.minX + b.maxX) * 0.5));
+    cz = Math.max(-5.5, Math.min(5.5, (b.minZ + b.maxZ) * 0.5));
+    spread = Math.max(5.5, b.maxX - b.minX, (b.maxZ - b.minZ) * 0.62);
+    maxSc = b.maxSc;
+  }
+  const camY = Math.max(9.5, Math.min(27.5, (spread * 0.72 + maxSc * 1.45) * (portrait ? 1.28 : 0.88)));
+  const camZ = Math.max(9.5, Math.min(17.4, Math.abs(cz) + spread * 0.52 + maxSc * 1.15)) * dir;
+  controls.enableDamping = false; controls.target.set(cx, 0.35 + maxSc * 0.22, cz);
+  clampCamInside(camera.position.set(cx, camY, camZ));
   controls.update(); controls.enableDamping = true;
 };
 window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (!battle.state.running && swoopLeft <= 0 && appMode !== 'lab') resetCam(); });
@@ -286,7 +292,8 @@ function refundUnit(f) {
   swoopLeft = 0; onSwoopDone = null; squadSwooped = false;
   if (appMode === 'campaign' && f.team === 'blue') { battle.state.coins += back; battle.state.waveStartSquad = battle.fighters.filter((x) => x.team === 'blue').map((x) => ({ id: x.id, wId: x.wId || 'none', x: x.spawnX ?? x.mesh.position.x, z: x.spawnZ ?? x.mesh.position.z })); }
   else if (appMode === 'pvp') { pvpCoins += back; const di = pvpDraft.findIndex((d) => Math.hypot(d.x - f.mesh.position.x, d.z - f.mesh.position.z) < 0.8); if (di !== -1) pvpDraft.splice(di, 1); }
-  sfx.play('hit'); updateHud(); status.textContent = (appMode === 'campaign' || appMode === 'pvp') ? `↩️ Sent ${f.name} home (+$${back})!` : `↩️ Sent ${f.name} home!`;
+  sfx.play('hit'); updateHud();
+  status.textContent = (appMode === 'campaign' || appMode === 'pvp') ? `↩️ Sent ${f.name} home (+$${back})!` : `↩️ Sent ${f.name} home!`;
   return true;
 }
 function findOpenSpot(team, tapX, tapZ, minSpace) {
@@ -319,7 +326,8 @@ async function deployAt(x, z) {
   x = spot.x; z = spot.z;
   if (appMode === 'campaign') battle.state.coins -= totalCost;
   else if (appMode === 'pvp') { pvpCoins -= totalCost; pvpDraft.push({ u: u.id, w: w.id, x, z }); }
-  await battle.spawn(u.id, team, x, z, null, w.id); sfx.play('laser'); updateHud(); resetCam(team === 'red');
+  await battle.spawn(u.id, team, x, z, null, w.id); sfx.play('laser');
+  updateHud(); resetCam(team === 'red');
   const fundsLeft = appMode === 'campaign' ? battle.state.coins : appMode === 'pvp' ? pvpCoins : Infinity;
   if (Number.isFinite(fundsLeft) && fundsLeft < Math.min(...UNITS.map((item) => item.cost)) && !squadSwooped) { squadSwooped = true; triggerSquadSwoop(() => resetCam(team === 'red')); }
 }
@@ -371,7 +379,7 @@ const fightBtn = mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => {
 });
 let waveUpgrades = 0;
 const pwrBtn = mkBtn(battleBar, '+60 ⚔️', '#9333ea', () => {
-  if (appMode === 'pvp') { status.textContent = 'Use your 600🪙 to draft units in PvP!'; return; }
+  if (appMode === 'pvp') { status.textContent = 'Use your 600🪙 to draft units in PVP!'; return; }
   if (waveUpgrades >= 2) { status.textContent = 'Max 2 power-ups per wave!'; return; }
   const cost = getPwrCost(); if (appMode === 'campaign' && battle.state.coins < cost) { status.textContent = `Need $${cost} for +Power!`; return; }
   if (appMode === 'campaign') battle.state.coins -= cost;
@@ -393,7 +401,7 @@ const nxtBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
 });
 const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;'; dock.appendChild(labBar);
 mkBtn(labBar, '🦖 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(); const idx = (ARMORS || []).findIndex((a) => a.name === label); if (idx >= 0) skinSel.value = idx; saveGame(battle.state); status.textContent = `${label} (Active in Battle!)`; });
-mkBtn(labBar, '🦖 Mount', '#d97706', () => { battle.state.johnnyMount = (battle.state.johnnyMount + 1) % 3; saveGame(battle.state); status.textContent = bossLab.cycleMount(); });
+mkBtn(labBar, '🦕 Mount', '#d97706', () => { battle.state.johnnyMount = (battle.state.johnnyMount + 1) % 3; saveGame(battle.state); status.textContent = bossLab.cycleMount(); });
 mkBtn(labBar, '☢️ Atomic', '#1d4ed8', () => { bossLab.triggerUltimate('atomic'); shake(0.25, 0.3); });
 mkBtn(labBar, '☄️ Meteor', '#ea580c', () => { bossLab.triggerUltimate('meteor'); shake(0.28, 0.35); });
 mkBtn(labBar, '🦶 Stomp', '#16a34a', () => { bossLab.triggerUltimate('stomp'); shake(0.32, 0.3); });
@@ -406,18 +414,20 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
   const showSurvivors = !battle.state.running && (battle.state.waveWon || battle.state.waveLost || (appMode === 'pvp' && battle.fighters.length > 0 && !(battle.fighters.some((f) => f.team === 'blue') && battle.fighters.some((f) => f.team === 'red'))));
   if (!battle.state.running && swoopLeft > 0) {
     swoopLeft = Math.max(0, swoopLeft - dt * 3.1); const angle = swoopEndAngle + swoopLeft;
-    controls.target.set(swoopCx, 1.2, swoopCz); clampCamInside(camera.position.set(swoopCx + Math.sin(angle) * swoopR, swoopH, swoopCz + Math.cos(angle) * swoopR));
+    controls.target.set(swoopCx, 1.2, swoopCz);
+    clampCamInside(camera.position.set(swoopCx + Math.sin(angle) * swoopR, swoopH, swoopCz + Math.cos(angle) * swoopR));
     if (swoopLeft <= 0 && onSwoopDone) { const cb = onSwoopDone; onSwoopDone = null; cb(); }
   } else if (manualCamTimer > 0) { manualCamTimer -= dt; }
   else if (battle.state.finisher && appMode !== 'lab') {
     const fin = battle.state.finisher, tp = fin.targetMesh ? fin.targetMesh.position : fin;
     const dir = ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue') === 'red' ? -1 : 1, zoomDist = Math.max(4.8, fin.sc * 2.8);
     const side = (fin.px !== undefined && fin.px < 0) ? -1 : 1, sx = (fin.px || 0.85) * side, sz = (fin.pz || 0.25) * side;
-    camGoal.set(tp.x, (tp.y || 0) + 0.9 * fin.sc, tp.z); clampCamInside(posGoal.set(tp.x + sx * zoomDist * 0.85, (tp.y || 0) + 2.8 + fin.sc * 0.4, tp.z + (sz * 0.55 + 0.45 * dir) * zoomDist));
+    camGoal.set(tp.x, (tp.y || 0) + 0.9 * fin.sc, tp.z);
+    clampCamInside(posGoal.set(tp.x + sx * zoomDist * 0.85, (tp.y || 0) + 2.8 + fin.sc * 0.4, tp.z + (sz * 0.55 + 0.45 * dir) * zoomDist));
     controls.target.lerp(camGoal, Math.min(1, dt * 10.0)); camera.position.lerp(posGoal, Math.min(1, dt * 8.5));
   } else if ((battle.state.running || showSurvivors) && battle.fighters.length && appMode !== 'lab') {
     const myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue', dir = myTeam === 'red' ? -1 : 1;
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.1;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 0.65;
     for (const f of battle.fighters) {
       if (f.spectTimer && f.isJohnny && f.spectTimer > 0.35) shake(0.22, 0.22);
       const p = f.mesh.position, pad = 1.0 * f.sc;
@@ -430,10 +440,14 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     const spread = Math.max(3.5, maxX - minX, (maxZ - minZ) * 0.85);
     const camY = Math.max(8.5, Math.min(26.5, (spread * 0.95 + maxSc * 1.15) * (innerWidth < innerHeight ? 1.18 : 0.85)));
     const camZ = cz + Math.max(7.2, Math.min(17.4, spread * 0.72 + maxSc * 1.0)) * dir;
-    camGoal.set(cx, 0.8 + maxSc * 0.15, cz); clampCamInside(posGoal.set(cx, camY, camZ));
+    camGoal.set(cx, 0.8 + maxSc * 0.15, cz);
+    clampCamInside(posGoal.set(cx, camY, camZ));
     controls.target.lerp(camGoal, dt * 3.2); camera.position.lerp(posGoal, dt * 2.8);
   }
-  arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
+  arenaMgr.update(dt);
+  battle.update(dt, camera);
+  bossLab.update(dt, clock.elapsedTime);
+  controls.update();
   if (shakeTime > 0) { shakeTime -= dt; camera.position.x += (Math.random() - 0.5) * shakeMag; camera.position.y += (Math.random() - 0.5) * shakeMag; }
   renderer.render(scene, camera);
 })();
