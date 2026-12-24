@@ -8,7 +8,7 @@ const [ audioMod, arenaMod, unitsMod, wpnMod, battleMod, labMod, pvpMod ] = awai
 ]);
 const { sfx } = audioMod, trackList = audioMod.TRACKS || [];
 const arenaList = arenaMod.arenas || arenaMod.ARENAS || arenaMod.default || [];
-const { createArenaManager } = arenaMod, { UNITS, WAVES } = unitsMod, { WEAPONS } = wpnMod;
+const { createArenaManager } = arenaMod, { UNITS } = unitsMod, { WEAPONS } = wpnMod;
 const { createBattleManager } = battleMod, { createBossLab, ARMORS } = labMod, { createPvpManager } = pvpMod;
 const status = document.getElementById('status'), scene = new THREE.Scene();
 status.style.cssText += ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;';
@@ -124,11 +124,11 @@ const fmtTime = (sec) => sec ? `${Math.floor(sec / 60)}m ${String(sec % 60).padS
 function showRecord() {
   const s = battle.state;
   overlay.innerHTML = `<div style="color:#fff;font-size:13px;line-height:1.7;margin:8px 0;">🏆 Championships Won: <b>${s.champs}</b><br>⚡ Fastest Campaign Clear: <b>${fmtTime(s.bestTime)}</b><br>🔥 Best 1vAll Survival Wave: <b>Wave ${s.bestSurv}</b><br>💰 Highest Coin Bank: <b>$${s.bestCoins}</b></div>`;
-  const ok = mkBtn(overlay, s.champion ? '🎉 Start New Prestige Run!' : 'Close', s.champion ? '#16a34a' : '#0284c7', async () => { overlay.style.display = 'none'; if (s.champion) await prestigeReset(); });
+  const ok = mkBtn(overlay, 'Close', '#0284c7', () => { overlay.style.display = 'none'; });
   ok.style.padding = '9px 18px'; overlay.style.display = 'block';
 }
 async function prestigeReset() {
-  waveUpgrades = 0; squadSwooped = false; battle.clearTeam(); battle.state.wave = 1; battle.state.coins = 100; battle.state.waveStartCoins = 100;
+  waveUpgrades = 0; squadSwooped = false; battle.clearTeam(); battle.state.wave = 1; battle.state.coins = 200; battle.state.waveStartCoins = 200;
   battle.state.waveStartSquad = []; battle.state.hpMult = 1.0; battle.state.dmgMult = 1.0; battle.state.champion = false; battle.state.finisher = null;
   saveGame(battle.state); refreshUnitList(); await battle.loadWave(1, false, false); resetCam(false);
 }
@@ -146,7 +146,7 @@ const modeSel = mkSel(topBar, modeList, async (idx) => {
   else if (appMode === 'survival') { dropZone.visible = false; arenaSel.style.display = 'none'; refreshUnitList(); await battle.startSurvival(true); }
   else if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; spawnTeam = 'blue'; dropZone.rotation.y = 0; resetCam(false); refreshUnitList(); arenaSel.style.display = 'none'; status.textContent = '📡 Tap Host (Blue) or Enter Code (Red)!'; }
   else if (appMode === 'sandbox') { battle.clearTeam(); resetCam(); refreshUnitList(); updateHud(); status.textContent = '🧪 Sandbox: Tap Floor or Spawn Bosses!'; }
-  else { battle.state.wave = 1; dropZone.rotation.y = 0; refreshUnitList(); await battle.loadWave(battle.state.wave); resetCam(false); }
+  else { dropZone.rotation.y = 0; refreshUnitList(); await battle.loadWave(battle.state.wave); resetCam(false); }
 }, '1.45', '#0f172a', '#facc15');
 const arenaSel = mkSel(topBar, arenaList.map((a) => ({ label: '🏟️ ' + (a.name || 'Arena') })), (i) => { arenaMgr.setArena(i); sfx.play('laser'); arenaPicked = true; updateHud(); status.textContent = `🏟️ Arena: ${(arenaList[i] && arenaList[i].name) || 'Selected'}`; }, '1');
 if (!arenaList.length) arenaSel.style.display = 'none';
@@ -191,8 +191,9 @@ const trackSel = mkSel(drawer, trackList.length ? trackList.map((tr, idx) => ({ 
 trackSel.value = String(savedTrack);
 const muteBtn = mkBtn(drawer, '🎵 Music On', '#0284c7', () => { muteBtn.textContent = sfx.toggleMusic() ? '🔇 Music Off' : '🎵 Music On'; }, '1 1 44%');
 const muteSfxBtn = mkBtn(drawer, '🔊 Sound On', '#475569', () => { sfx.muted = !sfx.muted; if (sfx.muted) sfx.bgm.pause(); else if (!sfx.musicMuted) sfx.bgm.play().catch(() => {}); muteSfxBtn.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound On'; }, '1 1 44%');
-mkBtn(drawer, '🏆 Records', '#d97706', () => { drawer.style.display = 'none'; showRecord(); }, '1 1 44%');
-mkBtn(drawer, '🗑️ Reset Save', '#dc2626', () => { localStorage.removeItem('johnnySimSave'); location.reload(); }, '1 1 44%');
+mkBtn(drawer, '🏆 Records', '#d97706', () => { drawer.style.display = 'none'; showRecord(); }, '1 1 30%');
+mkBtn(drawer, '🔄 Wave 1', '#0284c7', async () => { drawer.style.display = 'none'; await prestigeReset(); }, '1 1 30%');
+mkBtn(drawer, '🗑️ Reset Save', '#dc2626', () => { localStorage.removeItem('johnnySimSave'); location.reload(); }, '1 1 30%');
 const dock = document.createElement('div');
 dock.style.cssText = 'position:fixed;bottom:10px;left:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:20;';
 document.body.appendChild(dock);
@@ -278,7 +279,7 @@ function refreshPickers(preferWeapon = false) {
 function refreshUnitList() { refreshPickers(false); }
 const getPwrCost = () => 60 + waveUpgrades * 50;
 function updateHud() {
-  const s = battle.state, w = WAVES[s.wave - 1] || WAVES[0], reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
+  const s = battle.state, w = battle.getWaveConfig(s.wave), reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
   coinPill.style.display = appMode === 'campaign' || appMode === 'pvp' ? 'inline-block' : 'none';
   coinPill.textContent = appMode === 'campaign' ? `🪙 $${s.coins}` : appMode === 'pvp' ? `🪙 $${pvpCoins}` : `🪙 $${s.coins}`;
   topBar.style.display = s.running ? 'none' : 'flex';
@@ -294,24 +295,22 @@ function updateHud() {
   const canPickFreeSkin = appMode === 'sandbox' || (appMode === 'campaign' && s.skinUnlocked);
   unlockSkinBtn.style.display = (!s.running && appMode === 'campaign' && !s.skinUnlocked) ? 'block' : 'none';
   skinSel.style.display = (!s.running && canPickFreeSkin) ? 'block' : 'none';
-  const showChamp = s.champion && !s.running && appMode === 'campaign';
-  const showRefund = !s.running && !showChamp && (appMode === 'campaign' || appMode === 'pvp' || appMode === 'sandbox');
+  const showRefund = !s.running && (appMode === 'campaign' || appMode === 'pvp' || appMode === 'sandbox');
   refundBtn.style.display = showRefund ? 'block' : 'none';
   if (!showRefund && refundMode) { refundMode = false; updateRefundBtn(); }
-  pwrBtn.style.display = (!s.running && appMode === 'campaign' && !showChamp) ? 'block' : 'none';
+  pwrBtn.style.display = (!s.running && appMode === 'campaign') ? 'block' : 'none';
   autoBtn.style.display = (!s.running && appMode !== 'survival') ? 'block' : 'none';
-  fightBtn.style.display = (!s.running && appMode !== 'survival' && !showChamp) ? 'block' : 'none';
-  nxtBtn.style.display = (!s.running && (s.waveWon || s.waveLost || showChamp) && appMode === 'campaign') ? 'block' : 'none';
+  fightBtn.style.display = (!s.running && appMode !== 'survival') ? 'block' : 'none';
+  nxtBtn.style.display = (!s.running && (s.waveWon || s.waveLost) && appMode === 'campaign') ? 'block' : 'none';
   const pCost = getPwrCost();
   pwrBtn.textContent = waveUpgrades >= 2 ? '⚡ Maxed' : `⚡ +$${pCost}`;
   pwrBtn.style.opacity = (waveUpgrades >= 2 || (appMode === 'campaign' && s.coins < pCost)) ? '0.45' : '1';
-  nxtBtn.textContent = showChamp ? '🏆 New Prestige' : s.waveWon ? '⏭️ Next Wave' : '🔄 Retry Wave';
+  nxtBtn.textContent = s.waveWon ? (s.wave >= 15 ? `⏭️ Wave ${s.wave + 1}` : '⏭️ Next Wave') : '🔄 Retry Wave';
   if (!s.running && appMode === 'campaign') saveGame(s);
-  if (showChamp) { shake(0.3, 1.0); showRecord(); status.textContent = `🏆 CHAMPION #${s.champs}! Tap New Prestige!`; }
-  else if (appMode === 'pvp' && !s.running && (blues > 0 || reds > 0)) status.textContent = blues > reds ? '🔵 BLUE TEAM WINS! Tap Reset!' : '🔴 RED TEAM WINS! Tap Reset!';
+  if (appMode === 'pvp' && !s.running && (blues > 0 || reds > 0)) status.textContent = blues > reds ? '🔵 BLUE TEAM WINS! Tap Reset!' : '🔴 RED TEAM WINS! Tap Reset!';
   else if (appMode === 'survival') status.textContent = `🔥 1vALL SURVIVAL — Wave ${s.survWave} | Left: ${reds}`;
   else if (appMode === 'sandbox') status.textContent = refundMode ? '↩️ SEND HOME MODE — Tap unit to remove' : `🔵 ${blues} vs 🔴 ${reds} — Tap any row`;
-  else if (s.waveWon) status.textContent = `🎉 VICTORY! (${blues} Left) Tap Next Wave!`;
+  else if (s.waveWon) status.textContent = s.wave === 15 ? `🏆 FINAL BOSS CLEARED! Tap Wave 16 for Endless!` : `🎉 VICTORY! (${blues} Left) Tap Next Wave!`;
   else if (s.waveLost) status.textContent = `💥 DEFEATED! (${reds} Left) Tap Retry Wave!`;
   else if (appMode === 'campaign') status.textContent = refundMode ? `↩️ SEND HOME — Tap blue unit ($${s.coins})` : `⚔️ ${w.title} (🔵${blues} vs 🔴${reds})`;
   refreshPickers(false);
@@ -319,8 +318,7 @@ function updateHud() {
 const battle = createBattleManager(scene, sfx, updateHud, arenaMgr.obstacles);
 let savedData = {};
 try { savedData = JSON.parse(localStorage.getItem('johnnySimSave') || '{}'); Object.assign(battle.state, savedData); } catch {}
-battle.state.running = false;
-if (battle.state.champion) battle.state.champion = false;
+battle.state.running = false; battle.state.champion = false;
 const savedSkinIdx = (ARMORS || []).findIndex((a) => a.hex === battle.state.johnnyColor);
 if (savedSkinIdx >= 0) skinSel.value = savedSkinIdx;
 refreshUnitList();
@@ -457,9 +455,8 @@ const nxtBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   refundMode = false; updateRefundBtn(); squadSwooped = false;
   battle.state.running = false; battle.state.finisher = null; overlay.style.display = 'none'; waveUpgrades = 0;
   if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; resetCam(pvp.getRole() || spawnTeam === 'red'); updateHud(); return; }
-  if (appMode === 'campaign' && battle.state.champion) { await prestigeReset(); return; }
   const won = battle.state.waveWon, restore = !won && appMode === 'campaign';
-  if (won) battle.state.wave = Math.min(WAVES.length, battle.state.wave + 1);
+  if (won) battle.state.wave += 1;
   if (!won && !restore) battle.clearTeam();
   refreshUnitList(); await battle.loadWave(battle.state.wave, won, restore); resetCam();
 });
