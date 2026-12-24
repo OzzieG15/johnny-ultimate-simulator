@@ -10,7 +10,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   function getFormSlot(idx, total, isRed, scaleBoost = 1.0) {
     const s = Math.max(1.0, Math.min(2.1, scaleBoost)), cols = s > 1.55 ? 4 : 5;
     const row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols), col = (idx % cols) - (rowCount - 1) * 0.5;
-    return { x: Math.max(-14.2, Math.min(14.2, col * 3.05 * s)), z: (isRed ? -1 : 1) * Math.min(15.2, 8.4 + row * 2.65 * s) };
+    return { x: Math.max(-15.5, Math.min(15.5, col * 3.15 * s)), z: (isRed ? -1 : 1) * Math.min(18.5, 13.5 + row * 2.75 * s) };
   }
   function getWaveConfig(num) {
     if (num <= WAVES.length) { const w = WAVES[num - 1]; return num === 15 ? { ...w, title: 'FINAL BOSS: Kaiju Gauntlet!' } : w; }
@@ -19,7 +19,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const elites = ['dragon', 'apato', 'trike', 'stego', 'alien_alt', 'alpaking_evo', 'goleling_evo', 'ninja_alt'];
     const b1 = bosses[(extra - 1) % bosses.length], b2 = bosses[(extra + 2) % bosses.length], b3 = bosses[(extra + 4) % bosses.length];
     const e1 = elites[(extra - 1) % elites.length], e2 = elites[(extra + 3) % elites.length];
-    return { wave: num, title: `Endless Wave ${num}: Kaiju Overdrive!`, coins: Math.min(640, 460 + extra * 15), enemies: [[b1, extra >= 4 ? 2 : 1], [b2, 1], [b3, extra >= 2 ? 1 : 0], [e1, 2], [e2, 2]].filter((x) => x[1] > 0) };
+    return { wave: num, title: `Endless Wave ${num}`, coins: Math.min(640, 460 + extra * 15), enemies: [[b1, extra >= 4 ? 2 : 1], [b2, 1], [b3, extra >= 2 ? 1 : 0], [e1, 2], [e2, 2]].filter((x) => x[1] > 0) };
   }
   function getUnitValue(unitId, weaponId = 'none') {
     const u = UNITS.find((x) => x.id === unitId), w = WEAPONS.find((x) => x.id === weaponId);
@@ -123,7 +123,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     if (!target || target.hp <= 0) return;
     target.hp = Math.max(0, target.hp - Math.max(1, Math.round(rawDmg * getEffectiveArmor(target)))); syncHpBar(target);
   }
-  const clampArena = (pos) => { pos.x = Math.max(-16.0, Math.min(16.0, pos.x)); pos.z = Math.max(-16.0, Math.min(16.0, pos.z)); };
+  const clampArena = (pos) => { pos.x = Math.max(-19.5, Math.min(19.5, pos.x)); pos.z = Math.max(-19.5, Math.min(19.5, pos.z)); };
   function triggerJohnnySpecial(f, target, comebackMult = 1.0) {
     const move = f.specCount % 4, col = f.jCol; f.specCount++; f.specAnim = move + 1; f.specTimer = 0.68;
     f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.012)); syncHpBar(f);
@@ -249,7 +249,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   async function startSurvival(reset = true) {
     state.mode = 'survival'; state.running = false; state.champion = false; state.finisher = null;
-    if (reset) { state.survWave = 1; clearTeam(); await spawn(state.survivalUnit || 'johnny', 'blue', 0, 4, null, state.survivalWpn); }
+    if (reset) { state.survWave = 1; clearTeam(); await spawn(state.survivalUnit || 'johnny', 'blue', 0, 6, null, state.survivalWpn); }
     else {
       clearTeam('red');
       for (const f of fighters) if (f.team === 'blue') {
@@ -259,9 +259,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       }
     }
     const jobs = [], eMult = 1 + (state.survWave - 1) * 0.18;
-    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'supreme_johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -11, 2.2, 'plasma', eMult));
+    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'supreme_johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -14, 2.2, 'plasma', eMult));
     const count = Math.min(20, 4 + state.survWave * 2), pool = UNITS.filter((u) => !u.boss && !u.file.includes('dragon') && u.minWave <= Math.min(14, state.survWave + 2));
-    for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 11, Math.sin(ang) * 11, null, i % 5 === 0 ? 'rockets' : 'none', eMult)); }
+    for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 14, Math.sin(ang) * 14, null, i % 5 === 0 ? 'rockets' : 'none', eMult)); }
     await Promise.all(jobs); state.running = true; onState(fighters);
   }
   function startBattle() {
@@ -372,8 +372,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           vx += (nx - nz * tangent * 1.4) * steer; vz += (nz + nx * tangent * 1.4) * steer;
         }
       }
-      f.mesh.position.x = Math.max(-16.0, Math.min(16.0, f.mesh.position.x + vx * dt));
-      f.mesh.position.z = Math.max(-16.0, Math.min(16.0, f.mesh.position.z + vz * dt));
+      f.mesh.position.x = Math.max(-19.5, Math.min(19.5, f.mesh.position.x + vx * dt));
+      f.mesh.position.z = Math.max(-19.5, Math.min(19.5, f.mesh.position.z + vz * dt));
       if (f.dodgeTimer > 0) f.mesh.position.y = Math.sin((f.dodgeTimer / 0.28) * Math.PI) * 0.55;
       else if (dist > reach) f.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.015 + f.sc * 5)) * 0.2;
     }
