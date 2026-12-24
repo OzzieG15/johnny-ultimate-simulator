@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 (async () => {
+if (new URLSearchParams(location.search).get('reset') === '1') {
+  localStorage.removeItem('johnnySimSave');
+  history.replaceState(null, '', location.pathname);
+}
 const t = '?v=' + Date.now();
 const [ audioMod, arenaMod, unitsMod, wpnMod, battleMod, labMod, pvpMod ] = await Promise.all([
   import('./audio.js' + t), import('./arenas.js' + t), import('./units.js' + t),
@@ -12,11 +16,26 @@ const { createArenaManager } = arenaMod, { UNITS } = unitsMod, { WEAPONS } = wpn
 const { createBattleManager } = battleMod, { createBossLab, ARMORS } = labMod, { createPvpManager } = pvpMod;
 const status = document.getElementById('status'), scene = new THREE.Scene();
 status.style.cssText += ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;';
+const hudTitle = document.querySelector('#hud strong');
 const coinPill = document.createElement('span'); coinPill.style.cssText = 'float:right;background:#0f172a;color:#facc15;padding:2px 8px;border-radius:8px;border:1px solid #facc15;font-size:12px;font-weight:900;';
-document.querySelector('#hud strong').appendChild(coinPill);
+hudTitle.appendChild(coinPill);
 const overlay = document.createElement('div');
 overlay.style.cssText = 'position:fixed;top:20%;left:14px;right:14px;background:rgba(15,23,42,0.95);border:2px solid #facc15;border-radius:16px;padding:16px;text-align:center;color:#facc15;font-weight:900;font-size:18px;z-index:30;display:none;box-shadow:0 0 20px rgba(250,204,21,0.5);';
 document.body.appendChild(overlay);
+let titleTaps = 0, lastTitleTap = 0;
+hudTitle.addEventListener('click', () => {
+  const now = Date.now();
+  titleTaps = (now - lastTitleTap < 650) ? titleTaps + 1 : 1;
+  lastTitleTap = now;
+  if (titleTaps >= 7) {
+    titleTaps = 0;
+    overlay.innerHTML = `<div style="color:#fff;font-size:14px;line-height:1.6;margin-bottom:12px;">🧹 Reset all stats, coins, skins &amp; wave progress to a brand-new slate?</div><div style="display:flex;gap:8px;justify-content:center;"></div>`;
+    const row = overlay.lastChild;
+    mkBtn(row, 'Yes, Wipe All', '#dc2626', () => { localStorage.removeItem('johnnySimSave'); location.reload(); });
+    mkBtn(row, 'Cancel', '#475569', () => { overlay.style.display = 'none'; });
+    overlay.style.display = 'block';
+  }
+});
 const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, 0.1, 300);
 camera.position.set(0, 26.5, 17.4);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -148,9 +167,8 @@ const trackSel = mkSel(drawer, trackList.length ? trackList.map((tr, idx) => ({ 
 trackSel.value = String(savedTrack);
 const muteBtn = mkBtn(drawer, '🎵 Music On', '#0284c7', () => { muteBtn.textContent = sfx.toggleMusic() ? '🔇 Music Off' : '🎵 Music On'; }, '1 1 44%');
 const muteSfxBtn = mkBtn(drawer, '🔊 Sound On', '#475569', () => { sfx.muted = !sfx.muted; if (sfx.muted) sfx.bgm.pause(); else if (!sfx.musicMuted) sfx.bgm.play().catch(() => {}); muteSfxBtn.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound On'; }, '1 1 44%');
-mkBtn(drawer, '🏆 Records', '#d97706', () => { drawer.style.display = 'none'; showRecord(); }, '1 1 30%');
-mkBtn(drawer, '🔄 Wave 1', '#0284c7', async () => { drawer.style.display = 'none'; await prestigeReset(); }, '1 1 30%');
-mkBtn(drawer, '🗑️ Reset Save', '#dc2626', () => { localStorage.removeItem('johnnySimSave'); location.reload(); }, '1 1 30%');
+mkBtn(drawer, '🏆 Records', '#d97706', () => { drawer.style.display = 'none'; showRecord(); }, '1 1 44%');
+mkBtn(drawer, '🔄 Wave 1', '#0284c7', async () => { drawer.style.display = 'none'; await prestigeReset(); }, '1 1 44%');
 const dock = document.createElement('div'); dock.style.cssText = 'position:fixed;bottom:10px;left:10px;right:10px;display:flex;flex-direction:column;gap:6px;z-index:20;'; document.body.appendChild(dock);
 const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(pickRow);
 const unitSel = mkSel(pickRow, [], async () => {
