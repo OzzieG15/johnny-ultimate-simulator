@@ -95,8 +95,8 @@ const pvp = createPvpManager((msg) => status.textContent = msg, async (role, myL
 });
 const fmtTime = (sec) => sec ? `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s` : '—';
 function showRecord() {
-  const s = battle.state;
-  overlay.innerHTML = `<div style="color:#fff;font-size:13px;line-height:1.7;margin:8px 0;">🏆 Championships Won: <b>${s.champs}</b><br>⚡ Fastest Campaign Clear: <b>${fmtTime(s.bestTime)}</b><br>🔥 Best 1vAll Survival Wave: <b>Wave ${s.bestSurv}</b><br>💰 Highest Coin Bank: <b>$${s.bestCoins}</b></div>`;
+  const s = battle.state, topWave = Math.max(s.bestWave || 1, s.wave || 1);
+  overlay.innerHTML = `<div style="color:#fff;font-size:13px;line-height:1.75;margin:8px 0;">🏆 Championships Won: <b>${s.champs}</b><br>🌟 Best Endless Wave: <b>Wave ${topWave}</b><br>⚡ Fastest Campaign Clear: <b>${fmtTime(s.bestTime)}</b><br>🔥 Best 1vAll Survival Wave: <b>Wave ${s.bestSurv}</b><br>💰 Highest Coin Bank: <b>$${s.bestCoins}</b></div>`;
   mkBtn(overlay, 'Close', '#0284c7', () => { overlay.style.display = 'none'; }).style.padding = '9px 18px'; overlay.style.display = 'block';
 }
 async function prestigeReset() {
@@ -176,7 +176,10 @@ const wpnSel = mkSel(pickRow, [], async () => {
 });
 const getAvailableCoins = () => appMode === 'campaign' ? battle.state.coins : appMode === 'pvp' ? pvpCoins : Infinity;
 const getUnitCost = (f) => { const u = UNITS.find((x) => x.id === f.id), w = WEAPONS.find((x) => x.id === f.wId); return ((u ? u.cost : 0) + (w ? w.cost : 0)) || (f.cost || 0); };
-const saveGame = (s) => localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, waveStartCoins: s.waveStartCoins, waveStartSquad: s.waveStartSquad, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, skinUnlocked: s.skinUnlocked, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart }));
+const saveGame = (s) => {
+  s.bestWave = Math.max(s.bestWave || 1, s.wave || 1);
+  localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, bestWave: s.bestWave, coins: s.coins, waveStartCoins: s.waveStartCoins, waveStartSquad: s.waveStartSquad, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, skinUnlocked: s.skinUnlocked, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart }));
+};
 function renderUnitOpts(coins, limited, prevU, extraCost) {
   unitSel.innerHTML = '';
   const hdr = document.createElement('option'); hdr.value = '-1'; hdr.disabled = true; hdr.style.color = '#facc15';
@@ -217,6 +220,7 @@ function refreshPickers(preferWeapon = false) {
 const refreshUnitList = () => refreshPickers(false), getPwrCost = () => 60 + waveUpgrades * 50;
 function updateHud() {
   const s = battle.state, w = battle.getWaveConfig(s.wave), reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
+  s.bestWave = Math.max(s.bestWave || 1, s.wave || 1);
   coinPill.style.display = appMode === 'campaign' || appMode === 'pvp' ? 'inline-block' : 'none';
   coinPill.textContent = appMode === 'pvp' ? `🪙 $${pvpCoins}` : `🪙 $${s.coins}`;
   topBar.style.display = s.running ? 'none' : 'flex'; dock.style.display = (s.running && appMode !== 'survival') ? 'none' : 'flex';
@@ -249,6 +253,7 @@ function updateHud() {
 const battle = createBattleManager(scene, sfx, updateHud, arenaMgr.obstacles);
 let savedData = {};
 try { savedData = JSON.parse(localStorage.getItem('johnnySimSave') || '{}'); Object.assign(battle.state, savedData); } catch {}
+battle.state.bestWave = Math.max(battle.state.bestWave || 1, battle.state.wave || 1);
 battle.state.running = false; battle.state.champion = false; battle.state.mode = 'campaign';
 const savedSkinIdx = (ARMORS || []).findIndex((a) => a.hex === battle.state.johnnyColor);
 if (savedSkinIdx >= 0) skinSel.value = savedSkinIdx;
@@ -361,7 +366,8 @@ const nxtBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   refundMode = false; updateRefundBtn(); squadSwooped = false; battle.state.running = false; battle.state.finisher = null; overlay.style.display = 'none'; waveUpgrades = 0;
   if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; resetCam(pvp.getRole() || spawnTeam === 'red'); updateHud(); return; }
   const won = battle.state.waveWon, restore = !won && appMode === 'campaign';
-  if (won) battle.state.wave += 1; if (!won && !restore) battle.clearTeam();
+  if (won) { battle.state.wave += 1; battle.state.bestWave = Math.max(battle.state.bestWave || 1, battle.state.wave); }
+  if (!won && !restore) battle.clearTeam();
   refreshUnitList(); await battle.loadWave(battle.state.wave, won, restore); resetCam();
 });
 const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;'; dock.appendChild(labBar);
