@@ -209,7 +209,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 11 : def.id === 'supreme_johnny' ? 15 : 1;
     const baseRange = Math.max(wpn.range || 0, def.role === 'ranged' ? 12.0 : 0);
     const armorMult = def.role === 'tank' ? 0.72 : def.id === 'supreme_johnny' ? 0.78 : def.id === 'johnny' ? 0.82 : def.id === 'titan_johnny' ? 0.86 : isJohnny ? 0.90 : isBoss ? 0.80 : 1.0;
-    fighters.push({ id: def.id, wId: weaponId, name: isJohnny ? getJohnnyTitle(def.id) : def.name, role: def.role || 'fighter', isJohnny, hasSkinBoost, jCol, baseSc: sc, sc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, ducking: false, strafeDir: (fighters.length % 2 === 0 ? 1 : -1), strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, maxHp, hp: maxHp, dmg, spd: def.spd * 0.58, sr: 0, cd: 0, range: baseRange > 0 ? Math.min(12.0, baseRange) : 0, wColor: wpn.color });
+    const laneBias = Math.max(-1, Math.min(1, x / 10.0)) || (Math.random() < 0.5 ? -0.45 : 0.45);
+    const spdVar = 0.93 + Math.random() * 0.14;
+    fighters.push({ id: def.id, wId: weaponId, name: isJohnny ? getJohnnyTitle(def.id) : def.name, role: def.role || 'fighter', isJohnny, hasSkinBoost, jCol, baseSc: sc, sc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, ducking: false, laneBias, strafeDir: (laneBias >= 0 ? 1 : -1), strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, hpBg, hpFill, maxHp, hp: maxHp, dmg, spd: def.spd * 0.58 * spdVar, sr: 0, cd: 0, range: baseRange > 0 ? Math.min(12.0, baseRange) : 0, wColor: wpn.color });
     onState(fighters);
   }
   function snapshotBlues() {
@@ -323,10 +325,10 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       let target = null, best = Infinity;
       const hurtGiant = !f.isJohnny ? fighters.find((a) => a.team === f.team && a.hp > 0 && a.isJohnny && a.hp < a.maxHp * 0.85) : null;
       for (const o of fighters) if (o.team !== f.team && o.hp > 0) {
-        let score = f.mesh.position.distanceTo(o.mesh.position), crowd = 0;
+        let score = f.mesh.position.distanceTo(o.mesh.position) + Math.abs(o.mesh.position.x - f.mesh.position.x) * 0.45, crowd = 0;
         for (const ally of fighters) if (ally !== f && ally.team === f.team && ally.hp > 0 && ally.mesh.position.distanceTo(o.mesh.position) < 3.6) crowd++;
-        if (o.role === 'tank') score *= 0.72;
-        if (f.sc < 1.5 && crowd >= 2) score += crowd * 0.9;
+        if (o.role === 'tank') score *= 0.76;
+        if (crowd >= 2) score += crowd * 1.4;
         if (hurtGiant && o.mesh.position.distanceTo(hurtGiant.mesh.position) < 5.5) score *= 0.65;
         if (f.role === 'fast' && (o.role === 'ranged' || o.sc >= 2.2)) score *= 0.62;
         if (o.hp / o.maxHp < 0.4 && score < 12) score *= 0.72;
@@ -344,12 +346,12 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         f.moving = true;
         const moveAct = f.actions.run || (f.isJohnny ? f.actions.atk : f.actions.idle);
         if (f.mixer && f.curAnim !== 'run' && moveAct) { moveAct.reset().fadeIn(0.15).play(); f.curAnim = 'run'; }
-        const flankBias = (f.role === 'fast' || (f.isJohnny && f.sc < 1.2)) ? 0.52 * f.strafeDir : Math.sin(now * 1.4 + f.strafePhase) * 0.28 * f.strafeDir;
-        vx = (dirX + perpX * flankBias) * f.spd; vz = (dirZ + perpZ * flankBias) * f.spd;
+        const laneSwing = (f.role === 'fast' ? 0.65 : 0.42) * f.laneBias + Math.sin(now * 1.3 + f.strafePhase) * 0.25 * f.strafeDir;
+        vx = (dirX + perpX * laneSwing) * f.spd; vz = (dirZ + perpZ * laneSwing) * f.spd;
       } else {
         f.moving = false; if (f.specTimer <= 0) f.mesh.position.y = 0;
         if (f.mixer && f.curAnim !== 'atk' && f.actions.atk) { f.actions.atk.reset().fadeIn(0.15).play(); f.curAnim = 'atk'; }
-        const circle = Math.sin(now * 1.2 + f.strafePhase) * 0.35 * f.strafeDir, stepBack = (f.range > 0 && dist < 5.5) ? -0.45 : 0;
+        const circle = (0.35 * f.laneBias) + Math.sin(now * 1.2 + f.strafePhase) * 0.35 * f.strafeDir, stepBack = (f.range > 0 && dist < 5.5) ? -0.45 : 0;
         vx = (perpX * circle + dirX * stepBack) * f.spd; vz = (perpZ * circle + dirZ * stepBack) * f.spd;
         if (f.cd <= 0) {
           const blueHeroic = (!isPvp && f.team === 'blue' && blueAlive <= 2 && redAlive > blueAlive);
@@ -367,8 +369,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         }
       }
       for (const o of fighters) if (o !== f && o.hp > 0) {
-        const ox = f.mesh.position.x - o.mesh.position.x, oz = f.mesh.position.z - o.mesh.position.z, od = Math.hypot(ox, oz), minSep = (f.sc + o.sc) * 0.95;
-        if (od > 0.001 && od < minSep) { const push = ((minSep - od) / minSep) * f.spd * 1.55; vx += (ox / od) * push; vz += (oz / od) * push; }
+        const ox = f.mesh.position.x - o.mesh.position.x, oz = f.mesh.position.z - o.mesh.position.z, od = Math.hypot(ox, oz), minSep = (f.sc + o.sc) * 1.05;
+        if (od > 0.001 && od < minSep) { const push = ((minSep - od) / minSep) * f.spd * 1.65; vx += (ox / od) * push; vz += (oz / od) * push; }
       }
       for (const ob of obstacles) {
         const ox = f.mesh.position.x - ob.x, oz = f.mesh.position.z - ob.z, od = Math.hypot(ox, oz), safeR = ob.r + f.sc * 0.65;
