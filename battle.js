@@ -8,9 +8,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   const projectiles = createProjectileSystem(scene);
   const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 200, waveStartCoins: 200, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x0f0f0f, johnnyMount: 0, survivalUnit: 'johnny', survivalWpn: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 200, bestTime: 0, runStart: Date.now(), finisher: null };
   function getFormSlot(idx, total, isRed, scaleBoost = 1.0) {
-    const s = Math.max(1.0, Math.min(2.1, scaleBoost)), cols = s > 1.55 ? 4 : 5;
+    const s = Math.max(1.0, Math.min(1.85, scaleBoost)), cols = s > 1.45 ? 4 : 5;
     const row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols), col = (idx % cols) - (rowCount - 1) * 0.5;
-    return { x: Math.max(-15.5, Math.min(15.5, col * 3.15 * s)), z: (isRed ? -1 : 1) * Math.min(18.5, 13.5 + row * 2.75 * s) };
+    return { x: Math.max(-11.2, Math.min(11.2, col * 2.55 * s)), z: (isRed ? -1 : 1) * Math.min(15.4, 11.4 + row * 2.1 * s) };
   }
   function getWaveConfig(num) {
     if (num <= WAVES.length) { const w = WAVES[num - 1]; return num === 15 ? { ...w, title: 'FINAL BOSS: Kaiju Gauntlet!' } : w; }
@@ -123,7 +123,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     if (!target || target.hp <= 0) return;
     target.hp = Math.max(0, target.hp - Math.max(1, Math.round(rawDmg * getEffectiveArmor(target)))); syncHpBar(target);
   }
-  const clampArena = (pos) => { pos.x = Math.max(-19.5, Math.min(19.5, pos.x)); pos.z = Math.max(-19.5, Math.min(19.5, pos.z)); };
+  const clampArena = (pos) => { pos.x = Math.max(-16.5, Math.min(16.5, pos.x)); pos.z = Math.max(-16.5, Math.min(16.5, pos.z)); };
   function triggerJohnnySpecial(f, target, comebackMult = 1.0) {
     const move = f.specCount % 4, col = f.jCol; f.specCount++; f.specAnim = move + 1; f.specTimer = 0.68;
     f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.012)); syncHpBar(f);
@@ -259,9 +259,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       }
     }
     const jobs = [], eMult = 1 + (state.survWave - 1) * 0.18;
-    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'supreme_johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -14, 2.2, 'plasma', eMult));
+    if (state.survWave % 5 === 0) jobs.push(spawn(state.survWave >= 15 ? 'supreme_johnny' : state.survWave >= 10 ? 'blue_demon' : 'mush_king', 'red', 0, -13, 2.2, 'plasma', eMult));
     const count = Math.min(20, 4 + state.survWave * 2), pool = UNITS.filter((u) => !u.boss && !u.file.includes('dragon') && u.minWave <= Math.min(14, state.survWave + 2));
-    for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 14, Math.sin(ang) * 14, null, i % 5 === 0 ? 'rockets' : 'none', eMult)); }
+    for (let i = 0; i < count; i++) { const u = pool[i % pool.length], ang = (i / count) * Math.PI * 2; jobs.push(spawn(u.id, 'red', Math.cos(ang) * 13, Math.sin(ang) * 13, null, i % 5 === 0 ? 'rockets' : 'none', eMult)); }
     await Promise.all(jobs); state.running = true; onState(fighters);
   }
   function startBattle() {
@@ -372,8 +372,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           vx += (nx - nz * tangent * 1.4) * steer; vz += (nz + nx * tangent * 1.4) * steer;
         }
       }
-      f.mesh.position.x = Math.max(-19.5, Math.min(19.5, f.mesh.position.x + vx * dt));
-      f.mesh.position.z = Math.max(-19.5, Math.min(19.5, f.mesh.position.z + vz * dt));
+      f.mesh.position.x = Math.max(-16.5, Math.min(16.5, f.mesh.position.x + vx * dt));
+      f.mesh.position.z = Math.max(-16.5, Math.min(16.5, f.mesh.position.z + vz * dt));
       if (f.dodgeTimer > 0) f.mesh.position.y = Math.sin((f.dodgeTimer / 0.28) * Math.PI) * 0.55;
       else if (dist > reach) f.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.015 + f.sc * 5)) * 0.2;
     }
