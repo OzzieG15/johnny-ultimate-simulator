@@ -16,9 +16,10 @@ export function attachWeapon(mesh, weaponId) {
   const wX = (size.x > 0.1 ? size.x : 1.0) * invSc;
   const wY = (size.y > 0.1 ? size.y : 1.2) * invSc;
   const wZ = (size.z > 0.1 ? size.z : 1.0) * invSc;
-  const hw = Math.max(0.34, wX * 0.48);
-  const cy = Math.max(0.45, wY * 0.56);
-  const fz = Math.max(0.18, wZ * 0.24);
+  const isTall = wY > wX * 1.25;
+  const hw = isTall ? Math.min(0.42, Math.max(0.28, wX * 0.28)) : Math.min(0.55, Math.max(0.36, wX * 0.44));
+  const cy = isTall ? Math.min(1.25, Math.max(0.75, wY * 0.54)) : Math.max(0.45, wY * 0.52);
+  const fz = Math.min(0.32, Math.max(0.16, wZ * 0.22));
   const grp = new THREE.Group();
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.28 });
   const glowMat = new THREE.MeshStandardMaterial({ color: w.color, emissive: w.color, emissiveIntensity: 2.2 });
@@ -27,20 +28,20 @@ export function attachWeapon(mesh, weaponId) {
   };
   if (w.id === 'rockets') {
     [-hw, hw].forEach((sx) => {
-      add(new THREE.BoxGeometry(0.28, 0.30, 0.62), darkMat, sx, cy + 0.12, fz * 0.4);
-      add(new THREE.CylinderGeometry(0.11, 0.11, 0.68, 8), glowMat, sx, cy + 0.14, fz * 0.4 + 0.08, Math.PI / 2);
+      add(new THREE.BoxGeometry(0.24, 0.26, 0.56), darkMat, sx, cy + 0.08, fz);
+      add(new THREE.CylinderGeometry(0.10, 0.10, 0.62, 8), glowMat, sx, cy + 0.10, fz + 0.08, Math.PI / 2);
     });
   } else if (w.id === 'plasma') {
-    add(new THREE.BoxGeometry(0.26, 0.28, 0.78), darkMat, hw + 0.06, cy, fz);
-    add(new THREE.CylinderGeometry(0.08, 0.10, 0.88, 8), glowMat, hw + 0.06, cy, fz + 0.34, Math.PI / 2);
-    add(new THREE.OctahedronGeometry(0.17, 0), glowMat, hw + 0.06, cy + 0.22, fz + 0.06);
+    add(new THREE.BoxGeometry(0.22, 0.24, 0.72), darkMat, hw + 0.04, cy, fz);
+    add(new THREE.CylinderGeometry(0.07, 0.09, 0.82, 8), glowMat, hw + 0.04, cy, fz + 0.30, Math.PI / 2);
+    add(new THREE.OctahedronGeometry(0.15, 0), glowMat, hw + 0.04, cy + 0.19, fz + 0.05);
   } else if (w.id === 'flamer') {
-    add(new THREE.CylinderGeometry(0.15, 0.15, 0.56, 8), glowMat, -hw - 0.04, cy + 0.04, fz - 0.12);
-    add(new THREE.BoxGeometry(0.24, 0.24, 0.72), darkMat, -hw - 0.04, cy, fz + 0.22);
-    add(new THREE.CylinderGeometry(0.11, 0.07, 0.30, 8), glowMat, -hw - 0.04, cy + 0.02, fz + 0.64, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.13, 0.13, 0.48, 8), glowMat, -hw - 0.02, cy + 0.04, fz - 0.10);
+    add(new THREE.BoxGeometry(0.21, 0.21, 0.66), darkMat, -hw - 0.02, cy, fz + 0.18);
+    add(new THREE.CylinderGeometry(0.10, 0.06, 0.26, 8), glowMat, -hw - 0.02, cy + 0.02, fz + 0.56, Math.PI / 2);
   } else if (w.id === 'spikes') {
-    [[0, wY * 0.96, 0, 0, 0], [hw + 0.05, cy + 0.1, 0, 0, -0.85], [-hw - 0.05, cy + 0.1, 0, 0, 0.85], [0, cy + 0.28, -wZ * 0.45, -0.9, 0]].forEach(([x, y, z, rx, rz]) => {
-      add(new THREE.ConeGeometry(0.10, 0.52, 5), glowMat, x, y, z, rx, rz);
+    [[0, wY * 0.94, 0, 0, 0], [hw + 0.04, cy + 0.08, 0, 0, -0.85], [-hw - 0.04, cy + 0.08, 0, 0, 0.85], [0, cy + 0.22, -wZ * 0.42, -0.9, 0]].forEach(([x, y, z, rx, rz]) => {
+      add(new THREE.ConeGeometry(0.09, 0.46, 5), glowMat, x, y, z, rx, rz);
     });
   }
   mesh.add(grp);
