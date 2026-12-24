@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 (async () => {
 const t = '?v=' + Date.now();
-const [ { sfx, TRACKS }, { Arenas, createArenaManager }, { UNITS, WAVES }, { WEAPONS }, { createBattleManager }, { createBossLab, ARMORS }, { createPvpManager } ] = await Promise.all([
+const [ { sfx, TRACKS }, { arenas, createArenaManager }, { UNITS, WAVES }, { WEAPONS }, { createBattleManager }, { createBossLab, ARMORS }, { createPvpManager } ] = await Promise.all([
   import('./audio.js' + t), import('./arenas.js' + t), import('./units.js' + t),
   import('./weapons.js' + t), import('./battle.js' + t), import('./bosslab.js' + t), import('./pvp.js' + t)
 ]);
@@ -16,18 +16,15 @@ const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 30
 camera.position.set(0, 7.5, 12.6);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-renderer.shadowMap.enabled = true;
-renderer.domElement.style.touchAction = 'none';
-document.body.style.overscrollBehavior = 'none';
-document.body.appendChild(renderer.domElement);
+renderer.shadowMap.enabled = true; renderer.domElement.style.touchAction = 'none';
+document.body.style.overscrollBehavior = 'none'; document.body.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.8, -1.5); controls.enableDamping = true;
 controls.minDistance = 3.5; controls.maxDistance = 42; controls.maxPolarAngle = Math.PI * 0.48;
 const resetCam = (forcedRed = null) => {
   spinUnit = null; spinLeft = 0;
   const myTeam = forcedRed !== null ? (forcedRed ? 'red' : 'blue') : ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) || (appMode === 'sandbox' && spawnTeam === 'red') ? 'red' : 'blue');
-  const dir = myTeam === 'red' ? -1 : 1;
-  const squad = battle.fighters.filter((f) => f.team === myTeam);
+  const dir = myTeam === 'red' ? -1 : 1, squad = battle.fighters.filter((f) => f.team === myTeam);
   let cx = 0, backZ = 7.5 * dir, maxSc = 1.3, widthX = 9.5;
   if (squad.length) {
     let minX = Infinity, maxX = -Infinity, extremeZ = 0;
@@ -35,26 +32,20 @@ const resetCam = (forcedRed = null) => {
       const p = f.mesh.position;
       if (p.x - f.sc * 1.0 < minX) minX = p.x - f.sc * 1.0;
       if (p.x + f.sc * 1.0 > maxX) maxX = p.x + f.sc * 1.0;
-      if (myTeam === 'red') extremeZ = Math.min(extremeZ, p.z);
-      else extremeZ = Math.max(extremeZ, p.z);
+      extremeZ = myTeam === 'red' ? Math.min(extremeZ, p.z) : Math.max(extremeZ, p.z);
       maxSc = Math.max(maxSc, f.sc);
     }
-    cx = Math.max(-6, Math.min(6, (minX + maxX) * 0.5));
-    backZ = extremeZ;
-    widthX = Math.max(5.0, maxX - minX);
+    cx = Math.max(-6, Math.min(6, (minX + maxX) * 0.5)); backZ = extremeZ; widthX = Math.max(5.0, maxX - minX);
   }
   const portraitScale = innerWidth < innerHeight ? 1.32 : 0.95;
   const setback = Math.max(12.2, Math.min(18.5, (widthX * 0.72 + maxSc * 1.45) * portraitScale));
   controls.enableDamping = false;
   controls.target.set(cx, 0.7 + maxSc * 0.25, -1.2 * dir);
   camera.position.set(cx, 5.4 + setback * 0.16 + maxSc * 0.35, backZ + setback * dir);
-  controls.update();
-  controls.enableDamping = true;
+  controls.update(); controls.enableDamping = true;
 };
 window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
   if (!battle.state.running && spinLeft <= 0 && appMode !== 'lab') resetCam();
 });
 let audioUnlocked = false;
@@ -108,16 +99,12 @@ const fmtTime = (sec) => sec ? `${Math.floor(sec / 60)}m ${String(sec % 60).padS
 function showRecord(title = '🏆 PERSONAL BESTS') {
   const s = battle.state;
   overlay.innerHTML = `<div style="color:#fff;font-size:13px;line-height:1.7;margin:8px 0;">🏆 Championships Won: <b>${s.champs}</b><br>⚡ Fastest Campaign Clear: <b>${fmtTime(s.bestTime)}</b><br>🔥 Best 1vAll Survival Wave: <b>Wave ${s.bestSurv}</b><br>💰 Highest Coin Bank: <b>$${s.bestCoins}</b></div>`;
-  const ok = mkBtn(overlay, s.champion ? '🎉 Start New Prestige Run!' : 'Close', s.champion ? '#16a34a' : '#0284c7', async () => {
-    overlay.style.display = 'none';
-    if (s.champion) await prestigeReset();
-  });
+  const ok = mkBtn(overlay, s.champion ? '🎉 Start New Prestige Run!' : 'Close', s.champion ? '#16a34a' : '#0284c7', async () => { overlay.style.display = 'none'; if (s.champion) await prestigeReset(); });
   ok.style.padding = '9px 18px'; overlay.style.display = 'block';
 }
 async function prestigeReset() {
   waveUpgrades = 0; battle.clearTeam(); battle.state.wave = 1; battle.state.coins = 100; battle.state.waveStartCoins = 100;
-  battle.state.waveStartSquad = []; battle.state.hpMult = 1.0; battle.state.dmgMult = 1.0; battle.state.champion = false;
-  battle.state.finisher = null;
+  battle.state.waveStartSquad = []; battle.state.hpMult = 1.0; battle.state.dmgMult = 1.0; battle.state.champion = false; battle.state.finisher = null;
   saveGame(battle.state); refreshUnitList(); await battle.loadWave(1, false, false); resetCam(false);
 }
 const modeList = [ { id: 'campaign', label: '🏆 Campaign' }, { id: 'survival', label: '🔥 1vAll Survival' }, { id: 'pvp', label: '📡 2-Device PvP' }, { id: 'sandbox', label: '🧪 Sandbox' }, { id: 'lab', label: '🧬 Johnny Lab' } ];
@@ -129,34 +116,26 @@ const modeSel = mkSel(topBar, modeList, async (idx) => {
   pvpBar.style.display = appMode === 'pvp' ? 'flex' : 'none';
   unitSel.style.display = (appMode === 'lab' || appMode === 'survival') ? 'none' : 'block';
   pickRow.style.display = appMode === 'lab' ? 'none' : 'flex'; battleBar.style.display = appMode === 'lab' ? 'none' : 'flex';
-  labBar.style.display = appMode === 'lab' ? 'flex' : 'none';
-  bossLab.setVisible(appMode === 'lab');
+  labBar.style.display = appMode === 'lab' ? 'flex' : 'none'; bossLab.setVisible(appMode === 'lab');
   if (appMode === 'lab') { battle.clearTeam(); dropZone.visible = false; arenaSel.style.display = 'block'; camera.position.set(0, 6, 11); status.textContent = '🧬 Customize Johnny & Test Ultimates!'; }
   else if (appMode === 'survival') { dropZone.visible = false; arenaSel.style.display = 'none'; await battle.startSurvival(true); }
   else if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; spawnTeam = 'blue'; dropZone.rotation.y = 0; resetCam(false); refreshUnitList(); arenaSel.style.display = 'none'; status.textContent = '📡 Tap Host (Blue) or Enter Code (Red)!'; }
   else if (appMode === 'sandbox') { battle.clearTeam(); resetCam(); refreshUnitList(); updateHud(); status.textContent = '🧪 Sandbox: Tap Floor or Spawn Bosses!'; }
   else { battle.state.wave = 1; dropZone.rotation.y = 0; refreshUnitList(); await battle.loadWave(battle.state.wave); resetCam(false); }
 }, '1.45', '#0f172a', '#facc15');
-const arenaSel = mkSel(topBar, Arenas.map((a) => ({ label: '🏟️ ' + a.name })), (i) => { arenaMgr.setArena(i); sfx.play('laser'); arenaPicked = true; updateHud(); status.textContent = `🏟️ Arena: ${a.name}`; }, '1');
+const arenaSel = mkSel(topBar, arenas.map((a) => ({ label: '🏟️ ' + a.name })), (i) => { arenaMgr.setArena(i); sfx.play('laser'); arenaPicked = true; updateHud(); status.textContent = `🏟️ Arena: ${arenas[i].name}`; }, '1');
 const unlockSkinBtn = mkBtn(topBar, '🦖 Unlock Skins $45', '#0ea5e9', () => {
   const skinCost = 45;
   if (battle.state.coins < skinCost) { status.textContent = `Need $${skinCost} to unlock Godzilla Skins!`; sfx.play('hit'); return; }
-  battle.state.coins -= skinCost;
-  battle.state.skinUnlocked = true;
+  battle.state.coins -= skinCost; battle.state.skinUnlocked = true;
   const firstColor = ARMORS.find((a) => a.hex && a.hex !== 0x0f0f0f) || ARMORS[0];
   battle.applyJohnnySkin(firstColor.hex);
-  const idx = ARMORS.indexOf(firstColor);
-  if (idx >= 0) skinSel.value = idx;
-  saveGame(battle.state);
-  sfx.play('victory'); shake(0.18, 0.2); updateHud();
+  const idx = ARMORS.indexOf(firstColor); if (idx >= 0) skinSel.value = idx;
+  saveGame(battle.state); sfx.play('victory'); shake(0.18, 0.2); updateHud();
   status.textContent = '🦖 Godzilla Skins Unlocked! Pick any color anytime for free!';
 }, '1.05');
 const skinSel = mkSel(topBar, ARMORS.map((a) => ({ label: `🎨 ${a.name}` })), (i) => {
-  const picked = ARMORS[i] || ARMORS[0];
-  battle.applyJohnnySkin(picked.hex);
-  saveGame(battle.state);
-  sfx.play('laser');
-  updateHud();
+  const picked = ARMORS[i] || ARMORS[0]; battle.applyJohnnySkin(picked.hex); saveGame(battle.state); sfx.play('laser'); updateHud();
   status.textContent = `🦖 Skin Color: ${picked.name}`;
 }, '1.05', '#0f172a', '#38bdf8');
 skinSel.style.display = 'none';
@@ -189,48 +168,31 @@ const pickRow = document.createElement('div'); pickRow.style.cssText = 'display:
 const unitSel = mkSel(pickRow, [], () => { refreshPickers(); });
 const wpnSel = mkSel(pickRow, [], async () => {
   const wIdx = Number(wpnSel.value);
-  if (wIdx >= 0 && WEAPONS[wIdx]) {
-    battle.state.survivalWpn = WEAPONS[wIdx].id;
-    if (appMode === 'survival') await battle.startSurvival(true);
-  }
+  if (wIdx >= 0 && WEAPONS[wIdx]) { battle.state.survivalWpn = WEAPONS[wIdx].id; if (appMode === 'survival') await battle.startSurvival(true); }
   refreshPickers();
 });
-function getAvailableCoins() {
-  if (appMode === 'campaign') return battle.state.coins;
-  if (appMode === 'pvp') return pvpCoins;
-  return Infinity;
-}
+const getAvailableCoins = () => appMode === 'campaign' ? battle.state.coins : appMode === 'pvp' ? pvpCoins : Infinity;
 function getUnitCost(f) {
-  const u = UNITS.find((x) => x.id === f.id);
-  const w = WEAPONS.find((x) => x.id === f.wId);
+  const u = UNITS.find((x) => x.id === f.id), w = WEAPONS.find((x) => x.id === f.wId);
   const calc = (u ? u.cost : 0) + (w ? w.cost : 0);
   return calc > 0 ? calc : (f.cost || 0);
 }
 function saveGame(s) {
-  const squad = battle.fighters.filter((f) => f.team === 'blue').map((f) => ({ id: f.id, wId: f.wId || 'none', x: f.spawnX ?? f.mesh.position.x, z: f.spawnZ ?? f.mesh.position.z, cost: getUnitCost(f) }));
   localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, waveStartCoins: s.waveStartCoins, waveStartSquad: s.waveStartSquad, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, skinUnlocked: s.skinUnlocked, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart }));
 }
 function refreshPickers() {
-  const coins = getAvailableCoins();
-  const limited = Number.isFinite(coins);
-  const coinPrefix = limited ? `🪙 Coins: $${coins}` : '🪙 Coins: ∞';
-  const prevU = Number(unitSel.value);
-  const prevW = Number(wpnSel.value);
+  const coins = getAvailableCoins(), limited = Number.isFinite(coins), coinPrefix = limited ? `🪙 Coins: $${coins}` : '🪙 Coins: ∞';
+  const prevU = Number(unitSel.value), prevW = Number(wpnSel.value);
   const curWCost = (limited && appMode !== 'survival' && prevW >= 0 && WEAPONS[prevW] && WEAPONS[prevW].cost <= coins) ? WEAPONS[prevW].cost : 0;
   unitSel.innerHTML = '';
-  const uHeader = document.createElement('option');
-  uHeader.value = '-1'; uHeader.disabled = true;
-  uHeader.style.color = '#facc15';
-  uHeader.textContent = `${coinPrefix} — Pick Monster`;
+  const uHeader = document.createElement('option'); uHeader.value = '-1'; uHeader.disabled = true; uHeader.style.color = '#facc15'; uHeader.textContent = `${coinPrefix} — Pick Monster`;
   unitSel.appendChild(uHeader);
   let firstAffordableU = -1;
   UNITS.forEach((u, i) => {
     const locked = appMode === 'campaign' && ((u.minWave || 1) > battle.state.wave || (u.locked && !battle.state.unlockedJohnny));
     if (locked && (u.minWave || 1) > battle.state.wave + 2) return;
     const cantAfford = limited && (u.cost + curWCost) > coins;
-    const o = document.createElement('option');
-    o.value = i;
-    o.disabled = locked || cantAfford;
+    const o = document.createElement('option'); o.value = i; o.disabled = locked || cantAfford;
     if (o.disabled) o.style.color = '#64748b';
     o.textContent = locked ? `🔒 ${u.name} (Wave ${u.minWave})` : cantAfford ? `🚫 $${u.cost} ${u.name}` : `$${u.cost} ${u.name}`;
     unitSel.appendChild(o);
@@ -243,17 +205,12 @@ function refreshPickers() {
   const activeUIdx = Number(unitSel.value);
   const activeUCost = (limited && appMode !== 'survival' && activeUIdx >= 0 && UNITS[activeUIdx]) ? UNITS[activeUIdx].cost : 0;
   wpnSel.innerHTML = '';
-  const wHeader = document.createElement('option');
-  wHeader.value = '-1'; wHeader.disabled = true;
-  wHeader.style.color = '#facc15';
-  wHeader.textContent = `${coinPrefix} — Pick Weapon`;
+  const wHeader = document.createElement('option'); wHeader.value = '-1'; wHeader.disabled = true; wHeader.style.color = '#facc15'; wHeader.textContent = `${coinPrefix} — Pick Weapon`;
   wpnSel.appendChild(wHeader);
   let firstAffordableW = -1;
   WEAPONS.forEach((w, i) => {
     const cantAfford = limited && appMode !== 'survival' && (w.cost + activeUCost) > coins;
-    const o = document.createElement('option');
-    o.value = i;
-    o.disabled = cantAfford;
+    const o = document.createElement('option'); o.value = i; o.disabled = cantAfford;
     if (o.disabled) o.style.color = '#64748b';
     o.textContent = cantAfford ? `🚫 $${w.cost} ${w.name}` : `$${w.cost} ${w.name}`;
     wpnSel.appendChild(o);
@@ -311,24 +268,13 @@ if (savedSkinIdx >= 0) skinSel.value = savedSkinIdx;
 refreshUnitList();
 function refundUnit(f) {
   if (!f || battle.state.running) return false;
-  const idx = battle.fighters.indexOf(f);
-  if (idx === -1) return false;
-  const back = getUnitCost(f);
-  scene.remove(f.mesh);
-  battle.fighters.splice(idx, 1);
+  const idx = battle.fighters.indexOf(f); if (idx === -1) return false;
+  const back = getUnitCost(f); scene.remove(f.mesh); battle.fighters.splice(idx, 1);
   if (spinUnit === f) { spinUnit = null; spinLeft = 0; }
-  if (appMode === 'campaign' && f.team === 'blue') {
-    battle.state.coins += back;
-    battle.state.waveStartSquad = battle.snapshotBlues();
-  } else if (appMode === 'pvp') {
-    pvpCoins += back;
-    const di = pvpDraft.findIndex((d) => Math.hypot(d.x - f.mesh.position.x, d.z - f.mesh.position.z) < 0.8);
-    if (di !== -1) pvpDraft.splice(di, 1);
-  }
-  sfx.play('hit');
-  updateHud();
-  if (appMode === 'campaign' || appMode === 'pvp') status.textContent = `↩️ Sent ${f.name} home (+$${back})!`;
-  else status.textContent = `↩️ Sent ${f.name} home!`;
+  if (appMode === 'campaign' && f.team === 'blue') { battle.state.coins += back; battle.state.waveStartSquad = battle.snapshotBlues(); }
+  else if (appMode === 'pvp') { pvpCoins += back; const di = pvpDraft.findIndex((d) => Math.hypot(d.x - f.mesh.position.x, d.z - f.mesh.position.z) < 0.8); if (di !== -1) pvpDraft.splice(di, 1); }
+  sfx.play('hit'); updateHud();
+  status.textContent = (appMode === 'campaign' || appMode === 'pvp') ? `↩️ Sent ${f.name} home (+$${back})!` : `↩️ Sent ${f.name} home!`;
   return true;
 }
 async function deployAt(x, z) {
@@ -338,8 +284,7 @@ async function deployAt(x, z) {
   const u = UNITS[uIdx], w = (wIdx >= 0 && WEAPONS[wIdx]) ? WEAPONS[wIdx] : WEAPONS[0], totalCost = u.cost + w.cost;
   const team = appMode === 'campaign' ? 'blue' : appMode === 'pvp' ? (pvp.getRole() || spawnTeam) : spawnTeam;
   if (appMode === 'campaign') {
-    x = Math.max(-9.5, Math.min(9.5, x));
-    z = Math.max(4.5, Math.min(15.0, z));
+    x = Math.max(-9.5, Math.min(9.5, x)); z = Math.max(4.5, Math.min(15.0, z));
     if (battle.state.coins < totalCost) { status.textContent = `Need $${totalCost}! (Have $${battle.state.coins})`; sfx.play('hit'); return; }
   } else if (appMode === 'pvp') {
     x = Math.max(-9.5, Math.min(9.5, x));
@@ -349,97 +294,65 @@ async function deployAt(x, z) {
   }
   const minSpace = Math.max(1.0, (u.size || 1.4) * 1.15);
   while (battle.fighters.some((f) => f.team === team && Math.hypot(f.mesh.position.x - x, f.mesh.position.z - z) < minSpace)) {
-    x += minSpace * 0.8;
-    if (x > 9.5) { x = -8.5; z += (team === 'red' ? -2.2 : 2.2); }
+    x += minSpace * 0.8; if (x > 9.5) { x = -8.5; z += (team === 'red' ? -2.2 : 2.2); }
   }
   if (appMode === 'campaign') battle.state.coins -= totalCost;
   else if (appMode === 'pvp') { pvpCoins -= totalCost; pvpDraft.push({ u: u.id, w: w.id, x, z }); }
   await battle.spawn(u.id, team, x, z, null, w.id);
   const fundsLeft = appMode === 'campaign' ? battle.state.coins : appMode === 'pvp' ? pvpCoins : 999;
   const minUnitCost = Math.min(...UNITS.map((x) => x.cost));
-  if (fundsLeft < minUnitCost) {
-    spinUnit = null; spinLeft = 0; manualCamTimer = 0;
-  } else {
-    spinUnit = battle.fighters[battle.fighters.length - 1]; spinLeft = Math.PI * 1.1; manualCamTimer = 0;
-  }
-  sfx.play('laser');
-  updateHud();
+  if (fundsLeft < minUnitCost) { spinUnit = null; spinLeft = 0; manualCamTimer = 0; }
+  else { spinUnit = battle.fighters[battle.fighters.length - 1]; spinLeft = Math.PI * 1.1; manualCamTimer = 0; }
+  sfx.play('laser'); updateHud();
 }
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let downXY = [0, 0], isDown = false, wasDragged = false;
 renderer.domElement.addEventListener('pointerdown', (e) => { downXY = [e.clientX, e.clientY]; isDown = true; wasDragged = false; });
-renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!isDown) return;
-  if (Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 16) { wasDragged = true; manualCamTimer = 4.0; spinLeft = 0; }
-});
+renderer.domElement.addEventListener('pointermove', (e) => { if (isDown && Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 16) { wasDragged = true; manualCamTimer = 4.0; spinLeft = 0; } });
 renderer.domElement.addEventListener('pointercancel', () => { isDown = false; wasDragged = false; });
 renderer.domElement.addEventListener('pointerup', (e) => {
   const dragged = wasDragged || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 16;
   isDown = false; wasDragged = false;
-  if (dragged) return;
-  if (battle.state.running || appMode === 'lab' || appMode === 'survival') return;
+  if (dragged || battle.state.running || appMode === 'lab' || appMode === 'survival') return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
-  const hit = new THREE.Vector3();
-  const hasGroundHit = ray.ray.intersectPlane(plane, hit) && hit.length() < 40;
+  const hit = new THREE.Vector3(), hasGroundHit = ray.ray.intersectPlane(plane, hit) && hit.length() < 40;
   if (refundMode) {
     const myTeam = appMode === 'campaign' ? 'blue' : appMode === 'pvp' ? (pvp.getRole() || spawnTeam) : null;
     const candidates = battle.fighters.filter((f) => !myTeam || f.team === myTeam);
-    let best = null, bestScore = Infinity;
-    const bodyPt = new THREE.Vector3();
+    let best = null, bestScore = Infinity; const bodyPt = new THREE.Vector3();
     for (const f of candidates) {
-      const pos = f.mesh.position;
-      const h = 1.9 * f.sc;
-      const r = Math.max(0.8, 1.0 * f.sc);
+      const pos = f.mesh.position, h = 1.9 * f.sc, r = Math.max(0.8, 1.0 * f.sc);
       for (const yOff of [0.25 * h, 0.6 * h, 0.95 * h]) {
-        bodyPt.set(pos.x, pos.y + yOff, pos.z);
-        const rayDist = ray.ray.distanceToPoint(bodyPt);
+        bodyPt.set(pos.x, pos.y + yOff, pos.z); const rayDist = ray.ray.distanceToPoint(bodyPt);
         if (rayDist < r * 0.85 && rayDist < bestScore) { bestScore = rayDist; best = f; }
       }
-      if (hasGroundHit) {
-        const groundDist = Math.hypot(pos.x - hit.x, pos.z - hit.z);
-        if (groundDist < r && groundDist < bestScore) { bestScore = groundDist; best = f; }
-      }
+      if (hasGroundHit) { const groundDist = Math.hypot(pos.x - hit.x, pos.z - hit.z); if (groundDist < r && groundDist < bestScore) { bestScore = groundDist; best = f; } }
     }
     if (best && refundUnit(best)) return;
-    status.textContent = '↩️ Tap closer to a unit to send them home!'; sfx.play('hit');
-    return;
+    status.textContent = '↩️ Tap closer to a unit to send them home!'; sfx.play('hit'); return;
   }
   if (hasGroundHit) deployAt(hit.x, hit.z);
 });
-battleBar.style.cssText = 'display:flex;gap:5px;';
-dock.appendChild(battleBar);
-const refundBtn = mkBtn(battleBar, '↩️ Send Home', '#475569', () => {
-  refundMode = !refundMode;
-  updateRefundBtn();
-  updateHud();
-});
-function updateRefundBtn() {
-  refundBtn.textContent = refundMode ? '✅ Place Mode' : '↩️ Send Home';
-  refundBtn.style.background = refundMode ? '#dc2626' : '#475569';
-}
+battleBar.style.cssText = 'display:flex;gap:5px;'; dock.appendChild(battleBar);
+const refundBtn = mkBtn(battleBar, '↩️ Send Home', '#475569', () => { refundMode = !refundMode; updateRefundBtn(); updateHud(); });
+function updateRefundBtn() { refundBtn.textContent = refundMode ? '✅ Place Mode' : '↩️ Send Home'; refundBtn.style.background = refundMode ? '#dc2626' : '#475569'; }
 const autoBtn = mkBtn(battleBar, '⚡ Auto-Place', '#0284c7', async () => {
   refundMode = false; updateRefundBtn();
   const isRed = (appMode === 'sandbox' && spawnTeam === 'red') || (appMode === 'pvp' && (pvp.getRole() || spawnTeam) === 'red');
-  const team = isRed ? 'red' : 'blue';
-  const uIdx = Number(unitSel.value), wIdx = Number(wpnSel.value);
+  const team = isRed ? 'red' : 'blue', uIdx = Number(unitSel.value), wIdx = Number(wpnSel.value);
   if (uIdx < 0 || !UNITS[uIdx]) { status.textContent = '🪙 Not enough coins to Auto-Place!'; sfx.play('hit'); return; }
   const u = UNITS[uIdx], w = (wIdx >= 0 && WEAPONS[wIdx]) ? WEAPONS[wIdx] : WEAPONS[0], totalCost = u.cost + w.cost;
   if (appMode === 'campaign' && battle.state.coins < totalCost) { status.textContent = `Need $${totalCost}! (Have $${battle.state.coins})`; sfx.play('hit'); return; }
   if (appMode === 'pvp' && pvpCoins < totalCost) { status.textContent = `Need $${totalCost}! (Have $${pvpCoins})`; sfx.play('hit'); return; }
-  const existing = battle.fighters.filter((f) => f.team === team);
-  const total = existing.length + 1;
+  const existing = battle.fighters.filter((f) => f.team === team), total = existing.length + 1;
   const avgSc = (existing.reduce((a, b) => a + b.sc, 0) / existing.length || Math.max(1.0, (u.size || 1.4) * 0.65));
   existing.forEach((f, i) => { const slot = battle.getFormSlot(i, total, isRed, avgSc); f.spawnX = slot.x; f.spawnZ = slot.z; f.mesh.position.set(slot.x, 0, slot.z); });
-  const slot = battle.getFormSlot(total - 1, total, isRed, avgSc);
-  await deployAt(slot.x, slot.z);
+  const slot = battle.getFormSlot(total - 1, total, isRed, avgSc); await deployAt(slot.x, slot.z);
 });
 const fightBtn = mkBtn(battleBar, '⚔️ FIGHT!', '#16a34a', () => {
   refundMode = false; updateRefundBtn();
-  if (appMode === 'pvp') {
-    if (!pvpDraft.length) { status.textContent = 'Place at least 1 unit first!'; return; }
-    pvp.setReady(pvpDraft); return;
-  }
+  if (appMode === 'pvp') { if (!pvpDraft.length) { status.textContent = 'Place at least 1 unit first!'; return; } pvp.setReady(pvpDraft); return; }
   if (!battle.startBattle()) status.textContent = 'Tap Blue Zone or Place 1 unit first!'; else { spinLeft = 0; manualCamTimer = 0; arenaSel.style.display = 'none'; shake(0.22, 0.25); }
 });
 let waveUpgrades = 0;
@@ -464,9 +377,8 @@ const nxtBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   if (!won && !restore) battle.clearTeam();
   refreshUnitList(); await battle.loadWave(battle.state.wave, won, restore); resetCam();
 });
-const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;';
-dock.appendChild(labBar);
-const skinBtn = mkBtn(labBar, '🦖 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(), found = ARMORS.find((a) => a.label === label) || ARMORS.find((a) => a.hex && a.hex !== 0x0f0f0f); const idx = ARMORS.findIndex((a) => a.name === label); if (idx >= 0) skinSel.value = idx; saveGame(battle.state); status.textContent = `${label} (Active in Battle!)`; });
+const labBar = document.createElement('div'); labBar.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;'; dock.appendChild(labBar);
+const skinBtn = mkBtn(labBar, '🦖 Godzilla Skin', '#0ea5e9', () => { const label = bossLab.cycleArmor(); const idx = ARMORS.findIndex((a) => a.name === label); if (idx >= 0) skinSel.value = idx; saveGame(battle.state); status.textContent = `${label} (Active in Battle!)`; });
 const mountBtn = mkBtn(labBar, '🦖 Mount', '#d97706', () => { battle.state.johnnyMount = (battle.state.johnnyMount + 1) % 3; saveGame(battle.state); status.textContent = bossLab.cycleMount(); });
 mkBtn(labBar, '☢️ Atomic', '#1d4ed8', () => { bossLab.triggerUltimate('atomic'); shake(0.25, 0.3); });
 mkBtn(labBar, '☄️ Meteor', '#ea580c', () => { bossLab.triggerUltimate('meteor'); shake(0.28, 0.35); });
@@ -482,64 +394,39 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
   const outOfCoinsPreFight = !battle.state.running && !showSurvivors && ((appMode === 'campaign' && battle.state.coins < minUnitCost && battle.fighters.some((f) => f.team === 'blue')) || (appMode === 'pvp' && pvpCoins < minUnitCost && pvpDraft.length > 0));
   if (!battle.state.running && spinLeft > 0 && spinUnit) {
     spinLeft = Math.max(0, spinLeft - dt * 2.6);
-    const p = spinUnit.mesh.position;
-    const r = Math.max(4.4, 2.3 + spinUnit.sc * 1.25);
-    const endAngle = spinUnit.team === 'red' ? Math.PI : 0;
-    const angle = endAngle + spinLeft;
+    const p = spinUnit.mesh.position, r = Math.max(4.4, 2.3 + spinUnit.sc * 1.25), endAngle = spinUnit.team === 'red' ? Math.PI : 0, angle = endAngle + spinLeft;
     controls.target.set(p.x, 1.0 * spinUnit.sc * 0.35, p.z);
     camera.position.set(p.x + Math.sin(angle) * r, 3.2 + spinUnit.sc * 0.7, p.z + Math.cos(angle) * r);
-  } else if (manualCamTimer > 0) {
-    manualCamTimer -= dt;
-  } else if (battle.state.finisher && appMode !== 'lab') {
-    const fin = battle.state.finisher;
-    const myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue';
-    const dir = myTeam === 'red' ? -1 : 1;
-    const zoomDist = Math.max(4.5, fin.sc * 3.6);
-    camGoal.set(fin.x, fin.y, fin.z);
-    posGoal.set(fin.x, fin.y + 3.2 + fin.sc * 0.45, fin.z + zoomDist * dir);
-    controls.target.lerp(camGoal, dt * 4.5);
-    camera.position.lerp(posGoal, dt * 3.8);
+  } else if (manualCamTimer > 0) { manualCamTimer -= dt; }
+  else if (battle.state.finisher && appMode !== 'lab') {
+    const fin = battle.state.finisher, myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue', dir = myTeam === 'red' ? -1 : 1, zoomDist = Math.max(4.5, fin.sc * 3.6);
+    camGoal.set(fin.x, fin.y, fin.z); posGoal.set(fin.x, fin.y + 3.2 + fin.sc * 0.45, fin.z + zoomDist * dir);
+    controls.target.lerp(camGoal, dt * 4.5); camera.position.lerp(posGoal, dt * 3.8);
   } else if ((battle.state.running || showSurvivors || outOfCoinsPreFight) && battle.fighters.length && appMode !== 'lab') {
-    const myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue';
-    const dir = myTeam === 'red' ? -1 : 1;
-    const mySquad = battle.fighters.filter((f) => f.team === myTeam);
-    const foes = battle.fighters.filter((f) => f.team !== myTeam);
-    const primary = mySquad.length ? mySquad : battle.fighters;
+    const myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue', dir = myTeam === 'red' ? -1 : 1;
+    const mySquad = battle.fighters.filter((f) => f.team === myTeam), foes = battle.fighters.filter((f) => f.team !== myTeam), primary = mySquad.length ? mySquad : battle.fighters;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, backZ = -Infinity * dir, maxSc = 1.1;
-    for (const f of battle.fighters) {
-      if (f.spectTimer && f.isJohnny && f.spectTimer > 0.35) shake(0.22, 0.22);
-    }
+    for (const f of battle.fighters) { if (f.spectTimer && f.isJohnny && f.spectTimer > 0.35) shake(0.22, 0.22); }
     for (const f of primary) {
-      const p = f.mesh.position;
-      const pad = 0.95 * f.sc;
+      const p = f.mesh.position, pad = 0.95 * f.sc;
       if (p.x - pad < minX) minX = p.x - pad;
       if (p.x + pad > maxX) maxX = p.x + pad;
       if (p.z - pad < minZ) minZ = p.z - pad;
       if (p.z + pad > maxZ) maxZ = p.z + pad;
-      if (myTeam === 'red') backZ = Math.min(backZ, p.z - pad);
-      else backZ = Math.max(backZ, p.z + pad);
+      backZ = myTeam === 'red' ? Math.min(backZ, p.z - pad) : Math.max(backZ, p.z + pad);
       maxSc = Math.max(maxSc, f.sc);
     }
     let foeCenterX = (minX + maxX) * 0.5;
-    if (foes.length && battle.state.running) {
-      let fSumX = 0;
-      for (const e of foes) fSumX += e.mesh.position.x;
-      foeCenterX = fSumX / foes.length;
-    }
+    if (foes.length && battle.state.running) { let fSumX = 0; for (const e of foes) fSumX += e.mesh.position.x; foeCenterX = fSumX / foes.length; }
     const rawCx = ((minX + maxX) * 0.5) * 0.72 + foeCenterX * 0.28;
     const cx = Math.abs(rawCx - controls.target.x) > 0.35 ? Math.max(-10, Math.min(10, rawCx)) : controls.target.x;
     const cz = Math.max(-12, Math.min(12, (minZ + maxZ) * 0.5));
-    const spreadX = Math.max(3.6, maxX - minX);
-    const spreadZ = Math.max(2.5, maxZ - minZ);
-    const portraitScale = innerWidth < innerHeight ? 1.30 : 0.92;
+    const spreadX = Math.max(3.6, maxX - minX), spreadZ = Math.max(2.5, maxZ - minZ), portraitScale = innerWidth < innerHeight ? 1.30 : 0.92;
     const rawSetback = (spreadX * 0.68 + spreadZ * 0.28 + maxSc * 1.45) * portraitScale;
     const minSetback = showSurvivors ? 8.8 + maxSc * 1.4 : (primary.length <= 2 ? 9.8 + maxSc * 1.4 : 11.2 + maxSc * 1.5);
-    const setback = Math.max(minSetback, Math.min(18.0, rawSetback));
-    const camY = Math.max(5.2, 4.4 + setback * 0.18 + maxSc * 0.38);
-    camGoal.set(cx, 1.0 + maxSc * 0.25, cz - 2.4 * dir);
-    posGoal.set(cx, camY, backZ + setback * dir);
-    controls.target.lerp(camGoal, dt * 3.0);
-    camera.position.lerp(posGoal, dt * 2.8);
+    const setback = Math.max(minSetback, Math.min(18.0, rawSetback)), camY = Math.max(5.2, 4.4 + setback * 0.18 + maxSc * 0.38);
+    camGoal.set(cx, 1.0 + maxSc * 0.25, cz - 2.4 * dir); posGoal.set(cx, camY, backZ + setback * dir);
+    controls.target.lerp(camGoal, dt * 3.0); camera.position.lerp(posGoal, dt * 2.8);
   }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
   if (shakeTime > 0) { shakeTime -= dt; camera.position.x += (Math.random() - 0.5) * shakeMag; camera.position.y += (Math.random() - 0.5) * shakeMag; }
