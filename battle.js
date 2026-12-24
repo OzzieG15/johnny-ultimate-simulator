@@ -93,7 +93,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const grp = new THREE.Group(); grp.userData.jGear = true;
     const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 });
-    const add = (g, m, p, r, rz = 0) => { const s = new THREE.Mesh(g, m); s.position.set(...p); s.rotation.set(rx, 0, rz); grp.add(s); };
+    const add = (g, m, p, rx = 0, rz = 0) => { const s = new THREE.Mesh(g, m); s.position.set(...p); s.rotation.set(rx, 0, rz); grp.add(s); };
     [[0, 1.92, 0.01, 0.13, 0.028, -0.22], [0, 1.82, -0.03, 0.15, 0.03, -0.4], [0, 1.69, -0.075, 0.14, 0.028, -0.58], [0, 1.04, -0.1, 0.12, 0.024, -0.78]].forEach(([x, y, z, l, r, rx]) => add(new THREE.CylinderGeometry(0, r, l, 3), mat, [x, y, z], rx));
     if (midx === 1) [-1, 1].forEach((s) => { add(new THREE.BoxGeometry(0.55, 0.06, 0.22), dark, [s * 0.42, 1.52, -0.22], 0, -s * 0.25); add(new THREE.BoxGeometry(0.45, 0.04, 0.16), mat, [s * 0.48, 1.48, -0.22], 0, -s * 0.23); });
     else if (midx === 2) [-0.24, 0.24].forEach((x) => { add(new THREE.CylinderGeometry(0.05, 0.06, 0.42, 8), dark, [x, 1.62, -0.16], Math.PI / 2); add(new THREE.SphereGeometry(0.045, 8, 8), mat, [x, 1.62, 0.04]); });
@@ -173,7 +173,6 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       sfx.play('atomic');
       for (let i = 0; i < 34; i++) {
         const frac = i / 33;
-        const yaw = baseYaw + (frac - 0.5) * 1.25 * sweepSign;
         const p = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: col }));
         p.position.copy(f.mesh.position).add(new THREE.Vector3(0, 1.5 * f.sc, 0));
         const dir = baseDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (frac - 0.5) * 1.25 * sweepSign);
