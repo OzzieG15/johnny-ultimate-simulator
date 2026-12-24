@@ -177,43 +177,42 @@ const wpnSel = mkSel(pickRow, [], async () => {
 const getAvailableCoins = () => appMode === 'campaign' ? battle.state.coins : appMode === 'pvp' ? pvpCoins : Infinity;
 const getUnitCost = (f) => { const u = UNITS.find((x) => x.id === f.id), w = WEAPONS.find((x) => x.id === f.wId); return ((u ? u.cost : 0) + (w ? w.cost : 0)) || (f.cost || 0); };
 const saveGame = (s) => localStorage.setItem('johnnySimSave', JSON.stringify({ wave: s.wave, coins: s.coins, waveStartCoins: s.waveStartCoins, waveStartSquad: s.waveStartSquad, hpMult: s.hpMult, dmgMult: s.dmgMult, unlockedJohnny: s.unlockedJohnny, skinUnlocked: s.skinUnlocked, johnnyColor: s.johnnyColor, johnnyMount: s.johnnyMount, champs: s.champs, bestSurv: s.bestSurv, bestCoins: s.bestCoins, bestTime: s.bestTime, runStart: s.runStart }));
-function renderUnitOpts(coins, limited, coinPrefix, prevU, extraCost) {
+function renderUnitOpts(coins, limited, prevU, extraCost) {
   unitSel.innerHTML = '';
-  const minCost = UNITS.reduce((m, u) => (appMode === 'campaign' && ((u.minWave || 1) > battle.state.wave || (u.locked && !battle.state.unlockedJohnny))) ? m : Math.min(m, u.cost), Infinity);
   const hdr = document.createElement('option'); hdr.value = '-1'; hdr.disabled = true; hdr.style.color = '#facc15';
-  hdr.textContent = limited ? `🪙 Balance: $${coins}${coins < minCost ? ` (Need $${minCost})` : ''}` : '∞ • Monster'; unitSel.appendChild(hdr);
+  hdr.textContent = limited ? `🪙 Balance: $${coins}` : '∞ • Monster'; unitSel.appendChild(hdr);
   let firstOk = -1;
   UNITS.forEach((u, i) => {
     const locked = appMode === 'campaign' && ((u.minWave || 1) > battle.state.wave || (u.locked && !battle.state.unlockedJohnny));
     if (locked && (u.minWave || 1) > battle.state.wave + 2) return;
-    const total = u.cost + extraCost, cantAfford = limited && total > coins, o = document.createElement('option');
+    const cantAfford = limited && (u.cost + extraCost) > coins, o = document.createElement('option');
     o.value = i; o.disabled = locked || cantAfford; if (o.disabled) o.style.color = '#64748b';
-    o.textContent = locked ? `🔒 ${u.name} (W${u.minWave})` : cantAfford ? `🚫 $${u.cost} ${u.name} (Have $${coins})` : !limited ? u.name : `$${u.cost} ${u.name} • $${coins - total} left`;
+    o.textContent = locked ? `🔒 ${u.name} (W${u.minWave})` : !limited ? u.name : `$${u.cost} ${u.name}`;
     unitSel.appendChild(o); if (!o.disabled && firstOk === -1) firstOk = i;
   });
   const keep = Array.from(unitSel.options).find((o) => Number(o.value) === prevU && !o.disabled);
   unitSel.value = keep ? String(prevU) : firstOk !== -1 ? String(firstOk) : '-1';
 }
-function renderWpnOpts(coins, limited, coinPrefix, prevW, extraCost) {
+function renderWpnOpts(coins, limited, prevW, extraCost) {
   wpnSel.innerHTML = '';
   const hdr = document.createElement('option'); hdr.value = '-1'; hdr.disabled = true; hdr.style.color = '#facc15';
   hdr.textContent = limited ? `🪙 Balance: $${coins}` : '∞ • Weapon'; wpnSel.appendChild(hdr);
   let firstOk = -1;
   WEAPONS.forEach((w, i) => {
-    const total = w.cost + extraCost, cantAfford = limited && appMode !== 'survival' && total > coins, o = document.createElement('option');
+    const cantAfford = limited && appMode !== 'survival' && (w.cost + extraCost) > coins, o = document.createElement('option');
     o.value = i; o.disabled = cantAfford; if (o.disabled) o.style.color = '#64748b';
-    o.textContent = cantAfford ? `🚫 $${w.cost} ${w.name} (Have $${coins})` : (!limited || appMode === 'survival') ? w.name : `$${w.cost} ${w.name} • $${coins - total} left`;
+    o.textContent = (!limited || appMode === 'survival') ? w.name : `$${w.cost} ${w.name}`;
     wpnSel.appendChild(o); if (!o.disabled && firstOk === -1) firstOk = i;
   });
   const keep = Array.from(wpnSel.options).find((o) => Number(o.value) === prevW && !o.disabled);
   wpnSel.value = keep ? String(prevW) : firstOk !== -1 ? String(firstOk) : '-1';
 }
 function refreshPickers(preferWeapon = false) {
-  const coins = getAvailableCoins(), limited = Number.isFinite(coins), coinPrefix = limited ? `$${coins}` : '∞';
+  const coins = getAvailableCoins(), limited = Number.isFinite(coins);
   const prevU = Number(unitSel.value), prevW = Number(wpnSel.value);
   const minUCost = UNITS.reduce((m, u) => (appMode === 'campaign' && ((u.minWave || 1) > battle.state.wave || (u.locked && !battle.state.unlockedJohnny))) ? m : Math.min(m, u.cost), Infinity);
-  if (preferWeapon) { renderWpnOpts(coins, limited, coinPrefix, prevW, limited ? minUCost : 0); renderUnitOpts(coins, limited, coinPrefix, prevU, (limited && appMode !== 'survival' && Number(wpnSel.value) >= 0) ? WEAPONS[Number(wpnSel.value)].cost : 0); }
-  else { renderUnitOpts(coins, limited, coinPrefix, prevU, 0); renderWpnOpts(coins, limited, coinPrefix, prevW, (limited && appMode !== 'survival' && Number(unitSel.value) >= 0) ? UNITS[Number(unitSel.value)].cost : 0); }
+  if (preferWeapon) { renderWpnOpts(coins, limited, prevW, limited ? minUCost : 0); renderUnitOpts(coins, limited, prevU, (limited && appMode !== 'survival' && Number(wpnSel.value) >= 0) ? WEAPONS[Number(wpnSel.value)].cost : 0); }
+  else { renderUnitOpts(coins, limited, prevU, 0); renderWpnOpts(coins, limited, prevW, (limited && appMode !== 'survival' && Number(unitSel.value) >= 0) ? UNITS[Number(unitSel.value)].cost : 0); }
 }
 const refreshUnitList = () => refreshPickers(false), getPwrCost = () => 60 + waveUpgrades * 50;
 function updateHud() {
