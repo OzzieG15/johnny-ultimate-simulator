@@ -13,8 +13,19 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols);
     const col = (idx % cols) - (rowCount - 1) * 0.5;
     const stepX = 2.0 * s, stepZ = 2.1 * s;
-    const baseZ = isRed ? -7.2 : 7.2;
-    return { x: col * stepX, z: (isRed ? -1 : 1) * (baseZ + row * stepZ) };
+    return { x: col * stepX, z: (isRed ? -1 : 1) * (7.2 + row * stepZ) };
+  }
+  function getWaveConfig(num) {
+    if (num <= WAVES.length) return WAVES[num - 1];
+    const extra = num - WAVES.length;
+    const bosses = ['johnny', 'blue_demon', 'yeti_alpha', 'mush_king', 'dragon_evo', 'demon_alt', 'trex'];
+    const elites = ['dragon', 'apato', 'trike', 'stego', 'alien_alt', 'alpaking_evo', 'goleling_evo', 'ninja_alt'];
+    const b1 = bosses[(extra - 1) % bosses.length];
+    const b2 = bosses[(extra + 2) % bosses.length];
+    const e1 = elites[(extra - 1) % elites.length];
+    const e2 = elites[(extra + 3) % elites.length];
+    const bossCount = extra >= 6 ? 2 : 1;
+    return { wave: num, title: `Endless Wave ${num}: Kaiju Overdrive!`, coins: Math.min(620, 460 + extra * 15), enemies: [[b1, bossCount], [b2, 1], [e1, 2], [e2, 2]] };
   }
   function getUnitValue(unitId, weaponId = 'none') {
     const u = UNITS.find((x) => x.id === unitId);
@@ -266,7 +277,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.1), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x22c55e : 0xef4444, side: THREE.DoubleSide }));
     hpFill.position.z = 0.01; hpBg.add(hpFill); hpBg.position.y = barY; mesh.add(hpBg);
     scene.add(mesh);
-    const campScale = (team === 'red' && state.mode === 'campaign') ? (1 + (state.wave - 1) * 0.055 + (state.wave === 15 ? 0.12 : 0)) : 1.0;
+    const endlessExtra = Math.max(0, state.wave - 15);
+    const campScale = (team === 'red' && state.mode === 'campaign') ? (1 + Math.min(14, state.wave - 1) * 0.055 + (state.wave >= 15 ? 0.12 : 0) + Math.min(1.6, endlessExtra * 0.085)) : 1.0;
     const sizeHpMult = customSize ? (1 + customSize * 0.65) : 1.0;
     const sizeDmgMult = customSize ? (1 + customSize * 0.35) : 1.0;
     const hasSkinBoost = isJohnny && team === 'blue' && state.johnnyColor !== 0x0f0f0f;
@@ -274,7 +286,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const heroHpEdge = team === 'blue' ? (isJohnny ? 1.25 * skinMult : 1.15) : 1.0;
     const heroDmgEdge = team === 'blue' ? (isJohnny ? 1.15 * skinMult : 1.15) : 1.0;
     const maxHp = Math.round(((def.hp + wpn.hpBonus) * (team === 'blue' ? state.hpMult * heroHpEdge : enemyMult * campScale)) * sizeHpMult);
-    const dmg = Math.round(((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult * heroDmgEdge : enemyMult * (1 + (campScale - 1) * 0.65))) * sizeDmgMult);
+    const dmg = Math.round(((def.dmg + wpn.dmgBonus) * (team === 'blue' ? state.dmgMult * heroDmgEdge : enemyMult * (1 + (campScale - 1) * 0.6))) * sizeDmgMult);
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 11 : def.id === 'supreme_johnny' ? 15 : 1;
     const strafeDir = (fighters.length % 2 === 0 ? 1 : -1);
     const baseRange = Math.max(wpn.range || 0, def.role === 'ranged' ? 13.5 : 0);
@@ -305,11 +317,11 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     onState(fighters);
   }
   async function loadWave(num, keepBlues = false, restoreLost = false) {
-    state.wave = Math.max(1, Math.min(15, num)); state.running = false; state.waveWon = false; state.champion = false; state.finisher = null;
+    state.wave = Math.max(1, num); state.running = false; state.waveWon = false; state.champion = false; state.finisher = null;
     if (state.wave === 1 && !keepBlues && !restoreLost) { state.runStart = Date.now(); if (!fighters.some((f) => f.team === 'blue')) { state.coins = 200; state.hpMult = 1.0; state.dmgMult = 1.0; state.waveStartSquad = []; } }
     if (restoreLost && state.waveStartSquad.length) {
       clearTeam();
-      const retryBonus = state.wave >= 14 && (state.waveStartCoins || 0) < 120 ? 80 : 0;
+      const retryBonus = state.wave >= 14 && (state.waveStartCoins || 0) < 120 ? 90 : 0;
       state.coins = Math.max(state.coins, state.waveStartCoins) + retryBonus;
       const avgSc = 1.15;
       for (let i = 0; i < state.waveStartSquad.length; i++) {
@@ -319,7 +331,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     } else if (keepBlues) regroupBlues();
     state.waveLost = false; snapshotBlues();
     clearTeam('red');
-    const w = WAVES[state.wave - 1], flat = [];
+    const w = getWaveConfig(state.wave), flat = [];
     for (const [uid, count, sz] of w.enemies) { for (let i = 0; i < count; i++) flat.push({ uid, sz }); }
     const avgEnemySc = flat.length ? flat.reduce((a, b) => a + (b.sz || 1.4) * 0.65, 0) / flat.length : 1.0;
     const jobs = [];
@@ -523,9 +535,10 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         sfx.play('victory');
         if (state.mode === 'survival') { state.survWave++; state.bestSurv = Math.max(state.bestSurv, state.survWave); setTimeout(() => startSurvival(false), 1600); }
         else if (state.mode === 'campaign') {
-          state.waveWon = true; state.coins += WAVES[state.wave - 1].coins; state.bestCoins = Math.max(state.bestCoins, state.coins);
+          const wCfg = getWaveConfig(state.wave);
+          state.waveWon = true; state.coins += wCfg.coins; state.bestCoins = Math.max(state.bestCoins, state.coins);
           if (state.wave === 15) {
-            state.unlockedJohnny = true; state.champion = true; state.champs++;
+            state.unlockedJohnny = true; state.champs++;
             const elapsed = Math.round((Date.now() - (state.runStart || Date.now())) / 1000);
             if (elapsed > 5 && (!state.bestTime || elapsed < state.bestTime)) state.bestTime = elapsed;
             launchFireworks();
@@ -535,5 +548,5 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       onState(fighters);
     }
   }
-  return { state, fighters, getFormSlot, refundFighter, refundAllBlues, applyJohnnySkin, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
+  return { state, fighters, getWaveConfig, getFormSlot, refundFighter, refundAllBlues, applyJohnnySkin, spawn, clearTeam, loadWave, startSurvival, startBattle, update };
 }
