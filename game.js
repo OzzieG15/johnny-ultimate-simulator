@@ -384,24 +384,26 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
     if (swoopLeft <= 0 && onSwoopDone) { const cb = onSwoopDone; onSwoopDone = null; cb(); }
   } else if (manualCamTimer > 0) { manualCamTimer -= dt; }
   else if (battle.state.finisher && appMode !== 'lab') {
-    const fin = battle.state.finisher, dir = ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue') === 'red' ? -1 : 1, zoomDist = Math.max(6.0, fin.sc * 3.8);
-    camGoal.set(fin.x, fin.y, fin.z); clampCamInside(posGoal.set(fin.x, fin.y + 4.0 + fin.sc * 0.4, fin.z + zoomDist * dir));
+    const fin = battle.state.finisher, dir = ((appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue') === 'red' ? -1 : 1, zoomDist = Math.max(5.5, fin.sc * 3.6);
+    camGoal.set(fin.x, fin.y, fin.z); clampCamInside(posGoal.set(fin.x, fin.y + 3.6 + fin.sc * 0.4, fin.z + zoomDist * dir));
     controls.target.lerp(camGoal, dt * 4.5); camera.position.lerp(posGoal, dt * 3.8);
   } else if ((battle.state.running || showSurvivors) && battle.fighters.length && appMode !== 'lab') {
     const myTeam = (appMode === 'pvp' && (pvp.getRole() || spawnTeam === 'red')) ? 'red' : 'blue', dir = myTeam === 'red' ? -1 : 1;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxSc = 1.1;
     for (const f of battle.fighters) {
       if (f.spectTimer && f.isJohnny && f.spectTimer > 0.35) shake(0.22, 0.22);
-      const p = f.mesh.position, pad = 1.1 * f.sc;
+      const p = f.mesh.position, pad = 1.0 * f.sc;
       if (p.x - pad < minX) minX = p.x - pad; if (p.x + pad > maxX) maxX = p.x + pad;
       if (p.z - pad < minZ) minZ = p.z - pad; if (p.z + pad > maxZ) maxZ = p.z + pad;
       maxSc = Math.max(maxSc, f.sc);
     }
-    const rawCx = (minX + maxX) * 0.5, cx = Math.abs(rawCx - controls.target.x) > 0.35 ? Math.max(-3.5, Math.min(3.5, rawCx)) : controls.target.x;
-    const cz = Math.max(-3.5, Math.min(3.5, (minZ + maxZ) * 0.5)), spreadX = Math.max(10.0, maxX - minX);
-    const camY = innerWidth < innerHeight ? Math.max(22.5, Math.min(28.0, 18.5 + spreadX * 0.3 + maxSc * 0.6)) : 18.5;
-    camGoal.set(cx, 0.5, cz + 1.2 * dir); clampCamInside(posGoal.set(cx, camY, 17.4 * dir));
-    controls.target.lerp(camGoal, dt * 3.0); camera.position.lerp(posGoal, dt * 2.8);
+    const rawCx = (minX + maxX) * 0.5, cx = Math.abs(rawCx - controls.target.x) > 0.25 ? Math.max(-7.5, Math.min(7.5, rawCx)) : controls.target.x;
+    const cz = Math.max(-8.0, Math.min(8.0, (minZ + maxZ) * 0.5));
+    const spread = Math.max(3.5, maxX - minX, (maxZ - minZ) * 0.85);
+    const camY = Math.max(8.5, Math.min(26.5, (spread * 0.95 + maxSc * 1.15) * (innerWidth < innerHeight ? 1.18 : 0.85)));
+    const camZ = cz + Math.max(7.2, Math.min(17.4, spread * 0.72 + maxSc * 1.0)) * dir;
+    camGoal.set(cx, 0.8 + maxSc * 0.15, cz); clampCamInside(posGoal.set(cx, camY, camZ));
+    controls.target.lerp(camGoal, dt * 3.2); camera.position.lerp(posGoal, dt * 2.8);
   }
   arenaMgr.update(dt); battle.update(dt, camera); bossLab.update(dt, clock.elapsedTime); controls.update();
   if (shakeTime > 0) { shakeTime -= dt; camera.position.x += (Math.random() - 0.5) * shakeMag; camera.position.y += (Math.random() - 0.5) * shakeMag; }
