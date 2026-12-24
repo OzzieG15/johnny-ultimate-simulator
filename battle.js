@@ -126,11 +126,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const dealt = Math.max(1, Math.round(rawDmg * getEffectiveArmor(target)));
     if (target.hp - dealt <= 0 && !state.finisher && fighters.filter((x) => x.team === target.team && x.hp > 0).length === 1) {
       const k = attacker || target.lastAttacker || fighters.find((x) => x.team !== target.team && x.hp > 0);
-      if (k) {
-        const dx = target.mesh.position.x - k.mesh.position.x, dz = target.mesh.position.z - k.mesh.position.z, len = Math.max(0.01, Math.hypot(dx, dz));
-        state.finisher = { x: (target.mesh.position.x + k.mesh.position.x) * 0.5, y: 1.05 * Math.max(target.sc, k.sc), z: (target.mesh.position.z + k.mesh.position.z) * 0.5, px: -dz / len, pz: dx / len, sc: Math.max(target.sc, k.sc), timer: 2.0 };
-        sfx.play('stomp');
-      }
+      const dx = k ? (target.mesh.position.x - k.mesh.position.x) : 1, dz = k ? (target.mesh.position.z - k.mesh.position.z) : 0, len = Math.max(0.01, Math.hypot(dx, dz));
+      state.finisher = { targetMesh: target.mesh, x: target.mesh.position.x, y: 0.9 * target.sc, z: target.mesh.position.z, px: -dz / len, pz: dx / len, sc: target.sc, timer: 2.1 };
+      sfx.play('stomp');
     }
     target.hp = Math.max(0, target.hp - dealt); syncHpBar(target);
   }
