@@ -18,7 +18,8 @@ const status = document.getElementById('status'), scene = new THREE.Scene();
 status.style.cssText += ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;';
 const hudTitle = document.querySelector('#hud strong');
 const coinPill = document.createElement('span'); coinPill.style.cssText = 'float:right;background:#0f172a;color:#facc15;padding:2px 8px;border-radius:8px;border:1px solid #facc15;font-size:12px;font-weight:900;';
-hudTitle.appendChild(coinPill);
+const bestPill = document.createElement('span'); bestPill.style.cssText = 'float:right;margin-right:5px;background:#0f172a;color:#38bdf8;padding:2px 7px;border-radius:8px;border:1px solid #38bdf8;font-size:12px;font-weight:900;';
+hudTitle.appendChild(coinPill); hudTitle.appendChild(bestPill);
 const overlay = document.createElement('div');
 overlay.style.cssText = 'position:fixed;top:20%;left:14px;right:14px;background:rgba(15,23,42,0.95);border:2px solid #facc15;border-radius:16px;padding:16px;text-align:center;color:#facc15;font-weight:900;font-size:18px;z-index:30;display:none;box-shadow:0 0 20px rgba(250,204,21,0.5);';
 document.body.appendChild(overlay);
@@ -239,6 +240,8 @@ const refreshUnitList = () => refreshPickers(false), getPwrCost = () => 60 + wav
 function updateHud() {
   const s = battle.state, w = battle.getWaveConfig(s.wave), reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
   s.bestWave = Math.max(s.bestWave || 1, s.wave || 1);
+  bestPill.style.display = appMode === 'campaign' ? 'inline-block' : 'none';
+  bestPill.textContent = `🌟 Best: W${s.bestWave}`;
   coinPill.style.display = appMode === 'campaign' || appMode === 'pvp' ? 'inline-block' : 'none';
   coinPill.textContent = appMode === 'pvp' ? `🪙 $${pvpCoins}` : `🪙 $${s.coins}`;
   topBar.style.display = s.running ? 'none' : 'flex'; dock.style.display = (s.running && appMode !== 'survival') ? 'none' : 'flex';
