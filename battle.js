@@ -285,7 +285,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   function update(rawDt, camera) {
     let dt = rawDt;
-    if (state.finisher) { state.finisher.timer -= rawDt; dt = rawDt * 0.28; if (state.finisher.timer <= 0) state.finisher = null; }
+    if (state.finisher) { state.finisher.timer -= rawDt; dt = rawDt * 0.25; if (state.finisher.timer <= 0) state.finisher = null; }
     projectiles.update(dt);
     for (let i = blasts.length - 1; i >= 0; i--) {
       const b = blasts[i];
@@ -388,7 +388,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     for (let i = fighters.length - 1; i >= 0; i--) if (fighters[i].hp <= 0) {
       const dead = fighters.splice(i, 1)[0], killer = fighters.find((x) => x.team !== dead.team);
       if (fighters.filter((x) => x.team === dead.team).length === 0 && killer) {
-        state.finisher = { x: (dead.mesh.position.x + killer.mesh.position.x) * 0.5, y: 1.1 * Math.max(dead.sc, killer.sc), z: (dead.mesh.position.z + killer.mesh.position.z) * 0.5, sc: Math.max(dead.sc, killer.sc), timer: 0.95 };
+        state.finisher = { x: (dead.mesh.position.x + killer.mesh.position.x) * 0.5, y: 1.1 * Math.max(dead.sc, killer.sc), z: (dead.mesh.position.z + killer.mesh.position.z) * 0.5, sc: Math.max(dead.sc, killer.sc), timer: 1.85 };
         sfx.play('stomp');
       }
       knockOut(dead, killer ? killer.mesh.position : new THREE.Vector3());
