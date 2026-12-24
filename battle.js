@@ -7,32 +7,6 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   const loader = new GLTFLoader(), cache = new Map(), fighters = [], blasts = [], ragdolls = [];
   const projectiles = createProjectileSystem(scene);
   const state = { mode: 'campaign', wave: 1, survWave: 1, coins: 200, waveStartCoins: 200, waveStartSquad: [], waveLost: false, running: false, unlockedJohnny: false, hpMult: 1.0, dmgMult: 1.0, johnnyColor: 0x0f0f0f, johnnyMount: 0, survivalUnit: 'johnny', survivalWpn: 'none', waveWon: false, champion: false, champs: 0, bestSurv: 1, bestCoins: 200, bestTime: 0, runStart: Date.now(), finisher: null };
-  const repoGlbsPromise = (async () => {
-    try {
-      const m = location.hostname.match(/^([^.]+)\.github\.io$/);
-      const repo = location.pathname.split('/').filter(Boolean)[0];
-      if (!m || !repo) return [];
-      const r = await fetch(`https://github.com{m[1]}/${repo}/git/trees/HEAD?recursive=1`);
-      if (!r.ok) return [];
-      const d = await r.json();
-      return (d.tree || []).map((x) => x.path).filter((p) => /\.glb$/i.test(p));
-    } catch { return []; }
-  })();
-  function resolveRepoGlb(wanted, glbs) {
-    if (!glbs.length) return wanted;
-    const exact = glbs.find((g) => g.toLowerCase() === wanted.toLowerCase());
-    if (exact) return exact;
-    const base = wanted.replace(/\.glb$/i, '').split('-')[0].toLowerCase();
-    const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const stem = norm(base).replace(/arnabee/, 'armabee');
-    const isEvo = /evolv/i.test(base);
-    const hits = glbs.filter((g) => {
-      const gn = norm(g.replace(/\.glb$/i, '').split('-')[0]);
-      return (gn.includes(stem) || stem.includes(gn)) && (/evolv/i.test(g) === isEvo);
-    });
-    hits.sort((a, b) => a.length - b.length);
-    return hits[0] || wanted;
-  }
   function getFormSlot(idx, total, isRed, scaleBoost = 1.0) {
     const s = Math.max(1.0, Math.min(1.85, scaleBoost)), cols = s > 1.45 ? 4 : 5;
     const row = Math.floor(idx / cols), rowCount = Math.min(cols, total - row * cols), col = (idx % cols) - (rowCount - 1) * 0.5;
@@ -71,14 +45,14 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   function loadModel(file) {
     if (!cache.has(file)) {
-      cache.set(file, repoGlbsPromise.then((glbs) => new Promise((res) => {
-        const resolved = resolveRepoGlb(file, glbs);
-        const candidates = [resolved, file];
-        if (file.includes('-')) {
-          const [prefix, rest] = file.split('-');
-          candidates.push(`${prefix}-${rest.replace(/0/g, 'O').replace(/l/g, 'I')}`, `${prefix}-${rest.replace(/O/g, '0').replace(/I/g, 'l')}`, `${prefix}.glb`);
-        }
-        const uniqueFiles = [...new Set(candidates)];
+      const candidates = [file];
+      if (file.includes('-')) {
+        const [prefix, rest] = file.split('-');
+        candidates.push(`${prefix}-${rest.replace(/0/g, 'O').replace(/l/g, 'I')}`, `${prefix}-${rest.replace(/O/g, '0').replace(/I/g, 'l')}`, `${prefix}.glb`);
+      }
+      candidates.push('Green Blob.glb');
+      const uniqueFiles = [...new Set(candidates)];
+      cache.set(file, new Promise((res) => {
         const tryNext = (idx) => {
           if (idx >= uniqueFiles.length) {
             const fb = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
@@ -91,7 +65,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           }, undefined, () => tryNext(idx + 1));
         };
         tryNext(0);
-      })));
+      }));
     }
     return cache.get(file).then(({ scene: orig, clips, rawH, topY }) => ({ mesh: SkeletonUtils.clone(orig), clips, rawH, topY }));
   }
