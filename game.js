@@ -6,7 +6,8 @@ const [ audioMod, arenaMod, unitsMod, wpnMod, battleMod, labMod, pvpMod ] = awai
   import('./audio.js' + t), import('./arenas.js' + t), import('./units.js' + t),
   import('./weapons.js' + t), import('./battle.js' + t), import('./bosslab.js' + t), import('./pvp.js' + t)
 ]);
-const { sfx, TRACKS } = audioMod;
+const { sfx } = audioMod;
+const trackList = audioMod.TRACKS || [];
 const arenaList = arenaMod.arenas || arenaMod.ARENAS || arenaMod.default || [];
 const { createArenaManager } = arenaMod;
 const { UNITS, WAVES } = unitsMod;
@@ -164,8 +165,17 @@ stopBtn.style.cssText = 'position:fixed;bottom:14px;right:14px;padding:8px 14px;
 const drawer = document.createElement('div');
 drawer.style.cssText = 'position:fixed;top:106px;left:10px;right:10px;display:none;flex-wrap:wrap;gap:6px;background:rgba(15,23,42,0.95);padding:10px;border-radius:12px;border:1px solid #38bdf8;z-index:25;';
 document.body.appendChild(drawer);
-mkBtn(drawer, '⚡ 1x', '#475569', () => sfx.setTrack(1), '1 1 18%');
-const muteBtn = mkBtn(drawer, '🎵 Music On', '#0284c7', () => { muteBtn.textContent = sfx.toggleMusic() ? '🎵 Music On' : '🔇 Music Off'; }, '1 1 44%');
+const savedTrack = Math.max(0, Math.min((trackList.length || 1) - 1, Number(localStorage.getItem('johnnyTrack') || 0)));
+if (trackList.length) { sfx.trackIdx = savedTrack; sfx.bgm.src = './' + trackList[savedTrack].file; }
+const trackSel = mkSel(drawer, trackList.length ? trackList.map((tr, idx) => ({ label: `🎶 ${idx + 1}. ${tr.name}` })) : [{ label: '🎶 Default Song' }], (i) => {
+  localStorage.setItem('johnnyTrack', String(i));
+  sfx.muted = false; sfx.musicMuted = false;
+  muteBtn.textContent = '🎵 Music On'; muteSfxBtn.textContent = '🔊 Sound On';
+  sfx.setTrack(i);
+  if (trackList[i]) status.textContent = `🎶 Playing: ${trackList[i].name}`;
+}, '1 1 100%', '#0f172a', '#facc15');
+trackSel.value = String(savedTrack);
+const muteBtn = mkBtn(drawer, '🎵 Music On', '#0284c7', () => { muteBtn.textContent = sfx.toggleMusic() ? '🔇 Music Off' : '🎵 Music On'; }, '1 1 44%');
 const muteSfxBtn = mkBtn(drawer, '🔊 Sound On', '#475569', () => { sfx.muted = !sfx.muted; if (sfx.muted) sfx.bgm.pause(); else if (!sfx.musicMuted) sfx.bgm.play().catch(() => {}); muteSfxBtn.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound On'; }, '1 1 44%');
 mkBtn(drawer, '🏆 Records', '#d97706', () => { drawer.style.display = 'none'; showRecord(); }, '1 1 44%');
 mkBtn(drawer, '🗑️ Reset Save', '#dc2626', () => { localStorage.removeItem('johnnySimSave'); location.reload(); }, '1 1 44%');
