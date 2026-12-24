@@ -120,9 +120,19 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   const getEffectiveArmor = (f) => Math.max(0.56, (f.armorMult || 1.0) - (Math.max(0, (f.sc - 1.0) * 0.04) + Math.max(0, (f.sc / Math.max(0.4, f.baseSc)) - 1) * 0.16));
   const getEffectiveDmg = (f, target, mult = 1.0) => Math.round(f.dmg * (1 + (Math.max(1.0, f.sc / Math.max(0.4, f.baseSc)) - 1.0) * 0.32) * (f.role === 'fast' && target && target.sc >= 2.2 ? 1.28 : 1.0) * (f.role === 'ranged' ? 1.18 : 1.0) * mult);
-  function applyDamage(target, rawDmg) {
+  function applyDamage(target, rawDmg, attacker = null) {
     if (!target || target.hp <= 0) return;
-    target.hp = Math.max(0, target.hp - Math.max(1, Math.round(rawDmg * getEffectiveArmor(target)))); syncHpBar(target);
+    if (attacker) target.lastAttacker = attacker;
+    const dealt = Math.max(1, Math.round(rawDmg * getEffectiveArmor(target)));
+    if (target.hp - dealt <= 0 && !state.finisher && fighters.filter((x) => x.team === target.team && x.hp > 0).length === 1) {
+      const k = attacker || target.lastAttacker || fighters.find((x) => x.team !== target.team && x.hp > 0);
+      if (k) {
+        const dx = target.mesh.position.x - k.mesh.position.x, dz = target.mesh.position.z - k.mesh.position.z, len = Math.max(0.01, Math.hypot(dx, dz));
+        state.finisher = { x: (target.mesh.position.x + k.mesh.position.x) * 0.5, y: 1.05 * Math.max(target.sc, k.sc), z: (target.mesh.position.z + k.mesh.position.z) * 0.5, px: -dz / len, pz: dx / len, sc: Math.max(target.sc, k.sc), timer: 2.0 };
+        sfx.play('stomp');
+      }
+    }
+    target.hp = Math.max(0, target.hp - dealt); syncHpBar(target);
   }
   const clampArena = (pos) => { pos.x = Math.max(-16.5, Math.min(16.5, pos.x)); pos.z = Math.max(-16.5, Math.min(16.5, pos.z)); };
   function triggerJohnnySpecial(f, target, comebackMult = 1.0) {
@@ -139,7 +149,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       }
       for (const o of fighters) if (o.team !== f.team && o.hp > 0 && o !== target) {
         const toO = new THREE.Vector3().subVectors(o.mesh.position, f.mesh.position).setY(0);
-        if (toO.length() < 14.0 && toO.normalize().angleTo(baseDir) < 0.72) { applyDamage(o, spDmg * 0.95); o.mesh.position.addScaledVector(toO, 2.2); clampArena(o.mesh.position); }
+        if (toO.length() < 14.0 && toO.normalize().angleTo(baseDir) < 0.72) { applyDamage(o, spDmg * 0.95, f); o.mesh.position.addScaledVector(toO, 2.2); clampArena(o.mesh.position); }
       }
     } else if (move === 1) {
       sfx.play('rocket');
@@ -148,7 +158,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
         p.position.set(target.mesh.position.x + (Math.random() - 0.5) * 10, 15 + Math.random() * 5, target.mesh.position.z + (Math.random() - 0.5) * 9);
         scene.add(p); blasts.push({ m: p, v: new THREE.Vector3(0, -22, 0), life: 0.75 });
       }
-      for (const o of fighters) if (o.team !== f.team && o.hp > 0 && o !== target && o.mesh.position.distanceTo(target.mesh.position) < 7.0) applyDamage(o, spDmg * 0.9);
+      for (const o of fighters) if (o.team !== f.team && o.hp > 0 && o !== target && o.mesh.position.distanceTo(target.mesh.position) < 7.0) applyDamage(o, spDmg * 0.9, f);
     } else if (move === 2) {
       sfx.play('laser');
       const beamDist = Math.max(14.0, f.mesh.position.distanceTo(target.mesh.position) + 3.0);
@@ -158,7 +168,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       blasts.push({ m: beam, sweepOrigin: f.mesh.position.clone(), sweepDist: beamDist, sweepYaw: baseYaw, sweepSign, life: 0.68, maxLife: 0.68 });
       for (const o of fighters) if (o.team !== f.team && o.hp > 0 && o !== target) {
         const toO = new THREE.Vector3().subVectors(o.mesh.position, f.mesh.position).setY(0);
-        if (toO.length() < beamDist && toO.normalize().angleTo(baseDir) < 0.72) applyDamage(o, spDmg * 0.95);
+        if (toO.length() < beamDist && toO.normalize().angleTo(baseDir) < 0.72) applyDamage(o, spDmg * 0.95, f);
       }
     } else {
       sfx.play('stomp');
@@ -167,7 +177,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       scene.add(ring); blasts.push({ m: ring, ring: true, life: 0.8 });
       for (const o of fighters) if (o.team !== f.team && o.hp > 0 && o.mesh.position.distanceTo(target.mesh.position) < 9.5) {
         o.mesh.position.add(new THREE.Vector3().subVectors(o.mesh.position, f.mesh.position).setY(0).normalize().multiplyScalar(3.4));
-        clampArena(o.mesh.position); if (o !== target) applyDamage(o, spDmg * 0.8);
+        clampArena(o.mesh.position); if (o !== target) applyDamage(o, spDmg * 0.8, f);
       }
     }
   }
@@ -285,7 +295,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   function update(rawDt, camera) {
     let dt = rawDt;
-    if (state.finisher) { state.finisher.timer -= rawDt; dt = rawDt * 0.25; if (state.finisher.timer <= 0) state.finisher = null; }
+    if (state.finisher) { state.finisher.timer -= rawDt; dt = rawDt * 0.22; if (state.finisher.timer <= 0) state.finisher = null; }
     projectiles.update(dt);
     for (let i = blasts.length - 1; i >= 0; i--) {
       const b = blasts[i];
@@ -364,8 +374,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           else if (isRanged) { projectiles.fire(f.mesh.position, target.mesh.position, f.wColor); sfx.play('rocket'); }
           else sfx.play(f.boss ? 'stomp' : 'hit');
           if (isSpecial || !tryDodge(target, isRanged)) {
-            applyDamage(target, hitDmg);
-            if (!isSpecial && f.isJohnny && f.sc >= 1.8) for (const o of fighters) if (o !== target && o.team !== f.team && o.hp > 0 && o.mesh.position.distanceTo(target.mesh.position) < 4.5) applyDamage(o, hitDmg * 0.5);
+            applyDamage(target, hitDmg, f);
+            if (!isSpecial && f.isJohnny && f.sc >= 1.8) for (const o of fighters) if (o !== target && o.team !== f.team && o.hp > 0 && o.mesh.position.distanceTo(target.mesh.position) < 4.5) applyDamage(o, hitDmg * 0.5, f);
           }
         }
       }
@@ -386,11 +396,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       else if (dist > reach) f.mesh.position.y = Math.abs(Math.sin(performance.now() * 0.015 + f.sc * 5)) * 0.2;
     }
     for (let i = fighters.length - 1; i >= 0; i--) if (fighters[i].hp <= 0) {
-      const dead = fighters.splice(i, 1)[0], killer = fighters.find((x) => x.team !== dead.team);
-      if (fighters.filter((x) => x.team === dead.team).length === 0 && killer) {
-        state.finisher = { x: (dead.mesh.position.x + killer.mesh.position.x) * 0.5, y: 1.1 * Math.max(dead.sc, killer.sc), z: (dead.mesh.position.z + killer.mesh.position.z) * 0.5, sc: Math.max(dead.sc, killer.sc), timer: 1.85 };
-        sfx.play('stomp');
-      }
+      const dead = fighters.splice(i, 1)[0], killer = dead.lastAttacker || fighters.find((x) => x.team !== dead.team);
       knockOut(dead, killer ? killer.mesh.position : new THREE.Vector3());
     }
     const blues = fighters.filter((f) => f.team === 'blue').length, reds = fighters.filter((f) => f.team === 'red').length;
