@@ -62,7 +62,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           loader.load(`./${uniqueFiles[idx]}`, (g) => {
             g.scene.traverse((c) => { if (c.isMesh || c.isSkinnedMesh) { c.visible = true; c.frustumCulled = false; } });
             const box = new THREE.Box3().setFromObject(g.scene), sz = box.getSize(new THREE.Vector3());
-            res({ scene: g.scene, clips: g.animations || [], rawH: Math.max(0.5, sz.y || 2), topY: Math.max(0.5, box.max.y || 2) });
+            res({ scene: g.scene, clips: g.animations || [], rawH: Math.max(0.01, sz.y || 2), topY: Math.max(0.01, box.max.y || 2) });
           }, undefined, () => tryNext(idx + 1));
         };
         tryNext(0);
@@ -71,18 +71,15 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     return cache.get(file).then(({ scene: orig, clips, rawH, topY }) => ({ mesh: SkeletonUtils.clone(orig), clips, rawH, topY }));
   }
   const getJohnnyTitle = (id = 'hero_johnny') => id === 'supreme_johnny' ? 'SUPREME COLOSSAL JOHNNY' : id === 'johnny' ? 'GODZILLA JOHNNY' : id === 'titan_johnny' ? 'TITAN JOHNNY' : 'HERO JOHNNY';
-  const getJohnnyScale = (id, rawH = 2.0, sz = null) => {
-    const targetH = sz ? Math.max(1.5, Math.min(5.2, sz * 1.15)) : id === 'supreme_johnny' ? 5.0 : id === 'johnny' ? 3.9 : id === 'titan_johnny' ? 2.85 : 1.95;
-    return targetH / Math.max(0.5, rawH);
-  };
+  const getJohnnyScale = (id, sz = null) => sz ? Math.max(1.0, Math.min(3.4, sz * 0.73)) : id === 'supreme_johnny' ? 3.35 : id === 'johnny' ? 2.55 : id === 'titan_johnny' ? 1.85 : 1.25;
   function addJohnnyGear(mesh, col, mIdx, rawH = 2.0) {
-    let host = mesh, spineBone = null;
+    let spineBone = null;
     mesh.traverse((c) => {
       if (c.userData && c.userData.jGear && c.parent) c.parent.remove(c);
       if (!spineBone && c.isBone && /spine2|spine1|chest|upperchest|spine|torso/i.test(c.name)) spineBone = c;
     });
+    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 }), dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.25 });
     const grp = new THREE.Group(); grp.userData.jGear = true;
-    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 }), dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 });
     const add = (g, m, p, rx = 0, rz = 0) => { const s = new THREE.Mesh(g, m); s.position.set(...p); s.rotation.set(rx, 0, rz); grp.add(s); };
     if (mIdx === 1) [-1, 1].forEach((s) => { add(new THREE.BoxGeometry(0.55, 0.06, 0.22), dark, [s * 0.42, 1.52, -0.22], 0, -s * 0.25); add(new THREE.BoxGeometry(0.45, 0.04, 0.18), mat, [s * 0.48, 1.48, -0.22], 0, -s * 0.25); });
     else if (mIdx === 2) [-0.24, 0.24].forEach((x) => { add(new THREE.CylinderGeometry(0.05, 0.06, 0.42, 8), dark, [x, 1.62, -0.16], Math.PI / 2); add(new THREE.SphereGeometry(0.045, 8, 8), mat, [x, 1.62, 0.04]); });
@@ -90,16 +87,11 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     else [[0, 1.68, -0.20, 0.34, 0.048], [0, 1.50, -0.24, 0.44, 0.060], [0, 1.32, -0.24, 0.46, 0.060], [0, 1.15, -0.21, 0.32, 0.046], [-0.15, 1.44, -0.20, 0.24, 0.034], [0.15, 1.44, -0.20, 0.24, 0.034]].forEach(([x, y, z, l, r]) => add(new THREE.CylinderGeometry(0, r, l, 4), mat, [x, y, z], -1.05));
     const unitScale = rawH / 2.0;
     if (spineBone) {
-      host = spineBone;
-      const boneWorld = new THREE.Vector3();
-      spineBone.getWorldScale(boneWorld);
-      const localScale = (unitScale / Math.max(0.01, boneWorld.y)) * (mesh.scale.y || 1);
-      grp.scale.setScalar(localScale);
-      grp.position.set(0, -1.42 * localScale, -0.04 * localScale);
-    } else {
-      grp.scale.setScalar(unitScale);
-    }
-    host.add(grp);
+      const bw = new THREE.Vector3(); spineBone.getWorldScale(bw);
+      const ls = (unitScale / Math.max(0.001, bw.y)) * (mesh.scale.y || 1);
+      grp.scale.setScalar(ls); grp.position.set(0, -1.42 * ls, -0.05 * ls);
+      spineBone.add(grp);
+    } else { grp.scale.setScalar(unitScale); mesh.add(grp); }
   }
   function applyJohnnySkin(colHex) {
     state.johnnyColor = colHex;
@@ -130,7 +122,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const dir = new THREE.Vector3().subVectors(dead.mesh.position, fromPos).setY(0);
     if (dir.lengthSq() < 0.01) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5);
     dir.normalize(); scene.add(dead.mesh);
-    ragdolls.push({ mesh: dead.mesh, vx: dir.x * (6 + Math.random() * 4), vy: 6 + Math.random() * 4, vz: dir.z * (6 + Math.random() * 4), rx: (Math.random() - 0.5) * 10, rz: (Math.random() - 0.5) * 10, life: 0.95 });
+    ragdolls.push({ mesh: dead.mesh, vx: dir.x * (6 + Math.random() * 4), vy: 6 + Math.random() * 4, vz: dir.z * (6 + Math.random() * 4), rx: (Math.random() - 0.5) * 10, rz: (Math.random() - 0.5) * 10, life: 0.85 });
   }
   function syncHpBar(f) {
     const pct = Math.max(0, Math.min(1, f.hp / f.maxHp)), barScale = Math.min(1.05, 0.72 / Math.max(0.55, f.sc));
@@ -199,10 +191,12 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       }
     }
   }
-  function pickClip(clips, keys, fallbackAtk = false, allowFallback = true) {
-    for (const k of keys) { const found = clips.find((c) => c.name.toLowerCase().includes(k)); if (found) return found; }
-    if (fallbackAtk) { const alt = clips.find((c) => !/idle|stand|breath|walk|run|death|die/i.test(c.name)); if (alt) return alt; }
-    return allowFallback ? (clips[0] || null) : null;
+  function pickClip(clips, keys, fallbackAtk = false) {
+    const valid = clips.filter((c) => c.duration > 0.25 && !/t-?pose|bind|rest/i.test(c.name));
+    const pool = valid.length ? valid : clips;
+    for (const k of keys) { const found = pool.find((c) => c.name.toLowerCase().includes(k)); if (found) return found; }
+    if (fallbackAtk) { const alt = pool.find((c) => !/idle|stand|breath|walk|run|death|die/i.test(c.name)); if (alt) return alt; }
+    return pool[0] || null;
   }
   function playAnim(f, key) {
     if (!f.mixer || f.curAnim === key) return;
@@ -217,23 +211,26 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const def = UNITS.find((u) => u.id === unitId) || UNITS[0], isJohnny = def.id.includes('johnny'), isBoss = !isJohnny && def.id.includes('dragon');
     const targetH = (customSize || def.size || 1.4) * (isBoss ? 1.05 : 1.0);
     const { mesh, clips, rawH, topY } = await loadModel(isJohnny ? 'Johnny.glb' : def.file);
-    const sc = isJohnny ? getJohnnyScale(def.id, rawH, customSize) : Math.min(3.0, Math.max(isBoss ? 1.75 : 0.45, (targetH / rawH) * (isBoss ? 1.9 : 1.15)));
-    mesh.scale.setScalar(sc); mesh.position.set(x, 0, z); mesh.rotation.y = team === 'blue' ? Math.PI : 0;
+    const sc = isJohnny ? getJohnnyScale(def.id, customSize) : Math.min(3.0, Math.max(isBoss ? 1.75 : 0.45, (targetH / rawH) * (isBoss ? 1.9 : 1.15)));
+    const meshScale = isJohnny ? (sc * (1.85 / Math.max(0.01, rawH))) : sc;
+    mesh.scale.setScalar(meshScale); mesh.position.set(x, 0, z); mesh.rotation.y = team === 'blue' ? Math.PI : 0;
     const jCol = team === 'blue' ? state.johnnyColor : 0xff1e4f, barY = topY + 0.35;
     if (isJohnny) { addJohnnyGear(mesh, jCol, team === 'blue' ? state.johnnyMount : 0, rawH); sfx.play('johnnyEntrance'); }
     const wpn = attachWeapon(mesh, weaponId);
     let mixer = null, actions = {};
     if (clips.length) {
       mixer = new THREE.AnimationMixer(mesh);
-      const ic = pickClip(clips, ['idle', 'stand', 'breath']);
-      const rc = pickClip(clips, ['run', 'walk', 'move', 'jump', 'fly'], false, false) || clips[1] || ic;
-      const ac = pickClip(clips, ['attack', 'bite', 'punch', 'slash', 'shoot', 'headbutt', 'hit', 'kick', 'swing'], true, false) || clips[clips.length - 1] || ic;
+      const valid = clips.filter((c) => c.duration > 0.25 && !/t-?pose|bind|rest/i.test(c.name));
+      const pool = valid.length ? valid : clips;
+      const ic = pickClip(pool, ['idle', 'stand', 'breath']);
+      const rc = pickClip(pool, ['run', 'walk', 'move', 'jump', 'fly']) || pool[1] || ic;
+      const ac = pickClip(pool, ['attack', 'bite', 'punch', 'slash', 'shoot', 'headbutt', 'hit', 'kick', 'swing'], true) || pool[pool.length - 1] || ic;
       if (ic) actions.idle = mixer.clipAction(ic);
       if (rc) actions.run = mixer.clipAction(rc);
       if (ac) actions.atk = mixer.clipAction(ac);
       if (actions.idle) actions.idle.play();
     }
-    const barScale = Math.min(1.05, 0.72 / Math.max(0.55, sc));
+    const barScale = Math.min(1.05, 0.72 / Math.max(0.55, meshScale));
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.16), new THREE.MeshBasicMaterial({ color: team === 'blue' ? 0x38bdf8 : 0xf43f5e, side: THREE.DoubleSide }));
     hpBg.position.set(0, barY, 0); hpBg.scale.set(barScale, barScale, 1);
     const hpBack = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.11), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
@@ -248,13 +245,13 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const teamHpMult = isPvp ? 1.0 : (team === 'blue' ? state.hpMult * skinMult : enemyMult * campScale);
     const teamDmgMult = isPvp ? 1.0 : (team === 'blue' ? state.dmgMult * skinMult : enemyMult * (1 + (campScale - 1) * 0.85));
     const maxHp = Math.round(((def.hp + wpn.hpBonus) * teamHpMult) * sizeHpMult), dmg = Math.round(((def.dmg + wpn.dmgBonus) * teamDmgMult) * sizeDmgMult);
-    const baseSc = isJohnny ? getJohnnyScale(def.id, rawH, null) : sc;
+    const baseSc = isJohnny ? getJohnnyScale(def.id, null) : sc;
     const startLvl = def.id === 'titan_johnny' ? 5 : def.id === 'johnny' ? 11 : def.id === 'supreme_johnny' ? 15 : 1;
     const baseRange = Math.max(wpn.range || 0, def.role === 'ranged' ? 12.0 : 0);
     const armorMult = def.role === 'tank' ? 0.72 : def.id === 'supreme_johnny' ? 0.78 : def.id === 'johnny' ? 0.82 : def.id === 'titan_johnny' ? 0.88 : def.id === 'hero_johnny' ? 0.90 : isBoss ? 0.80 : 1.0;
     const laneBias = Math.max(-1, Math.min(1, x / 10.0)) || (Math.random() > 0.5 ? 0.45 : -0.45);
     const spdVar = 0.93 + Math.random() * 0.14;
-    fighters.push({ id: def.id, wid: weaponId, name: isJohnny ? getJohnnyTitle(def.id) : def.name, role: def.role || 'fighter', mesh, hpBg, hpFill, team, isJohnny, jCol, rawH, hasSkinBoost, sc, baseSc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, ducking: false, laneBias, strafeDir: (laneBias >= 0 ? 1 : -1), strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, mixer, actions, curAnim: 'idle', lunge: 0, lastAttacker: null, hp: maxHp, maxHp, dmg, spd: def.spd * spdVar, sr: 0, cd: 0, range: baseRange > 0 ? Math.min(12.0, baseRange) : 0, wColor: wpn.color });
+    fighters.push({ id: def.id, wid: weaponId, name: isJohnny ? getJohnnyTitle(def.id) : def.name, role: def.role || 'fighter', mesh, hpBg, hpFill, team, isJohnny, jCol, rawH, meshScale, hasSkinBoost, sc, baseSc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, ducking: false, laneBias, strafeDir: (laneBias >= 0 ? 1 : -1), strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, mixer, actions, curAnim: 'idle', lunge: 0, lastAttacker: null, hp: maxHp, maxHp, dmg, spd: def.spd * spdVar, sr: 0, cd: 0, range: baseRange > 0 ? Math.min(12.0, baseRange) : 0, wColor: wpn.color });
     onState(fighters);
   }
   function snapshotBlues() {
@@ -266,12 +263,14 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     blues.forEach((f, idx) => {
       const slot = getFormSlot(idx, blues.length, false, avgSc);
       f.spawnX = slot.x; f.spawnZ = slot.z; f.mesh.position.set(slot.x, 0, slot.z); f.mesh.rotation.set(0, Math.PI, 0);
-      f.sc = Math.min(f.baseSc * 1.12, f.baseSc * (1 + Math.max(0, (f.vetLvl - 1)) * 0.01));
-      f.mesh.scale.setScalar(f.sc); f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.2)); syncHpBar(f);
+      const ratio = Math.min(1.12, 1 + Math.max(0, (f.vetLvl - 1)) * 0.01);
+      f.sc = f.baseSc * ratio;
+      f.mesh.scale.setScalar((f.meshScale || f.sc) * ratio); f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.2)); syncHpBar(f);
     });
   }
   function clearTeam(team = null) {
     for (let i = fighters.length - 1; i >= 0; i--) if (!team || fighters[i].team === team) { scene.remove(fighters[i].mesh); fighters.splice(i, 1); }
+    for (let i = ragdolls.length - 1; i >= 0; i--) { scene.remove(ragdolls[i].mesh); ragdolls.splice(i, 1); }
     onState(fighters);
   }
   async function loadWave(num, keepBlues = false, restoreLost = false) {
@@ -301,8 +300,9 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       clearTeam('red');
       for (const f of fighters) if (f.team === 'blue') {
         f.mesh.position.set(0, 0, 6); f.maxHp = Math.round(f.maxHp * 1.12); f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * 0.25));
-        f.dmg = Math.round(f.dmg * 1.1); f.sc = Math.min(f.baseSc * 1.25, f.baseSc * (1 + (f.vetLvl - 1) * 0.02));
-        f.mesh.scale.setScalar(f.sc); syncHpBar(f);
+        f.dmg = Math.round(f.dmg * 1.1);
+        const ratio = Math.min(1.25, 1 + (f.vetLvl - 1) * 0.02);
+        f.sc = f.baseSc * ratio; f.mesh.scale.setScalar((f.meshScale || f.sc) * ratio); syncHpBar(f);
       }
     }
     const jobs = [], eMult = 1 + (state.survWave - 1) * 0.18;
@@ -354,10 +354,10 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       if (f.hpBg) f.hpBg.lookAt(camera.position);
       if (f.dodgeCd > 0) f.dodgeCd = Math.max(0, f.dodgeCd - dt);
       if (f.dodgeTimer > 0) { f.dodgeTimer = Math.max(0, f.dodgeTimer - dt); if (f.dodgeTimer === 0) f.ducking = false; }
-      const isRigged = Boolean(f.mixer);
-      if (f.ducking) { f.mesh.scale.set(f.sc * 1.08, f.sc * 0.62, f.sc * 1.08); f.mesh.rotation.x = 0.48; f.mesh.position.y = 0; }
+      const isRigged = Boolean(f.mixer), ms = f.meshScale || f.sc;
+      if (f.ducking) { f.mesh.scale.set(ms * 1.08, ms * 0.62, ms * 1.08); f.mesh.rotation.x = 0.48; f.mesh.position.y = 0; }
       else {
-        f.mesh.scale.setScalar(f.sc);
+        f.mesh.scale.setScalar(ms);
         if (f.specTimer > 0) {
           f.specTimer -= dt;
           if (f.specAnim === 4) { f.mesh.position.y = Math.sin((1 - f.specTimer / 0.68) * Math.PI) * 2.4; if (!isRigged) f.mesh.rotation.x = -0.25; }
