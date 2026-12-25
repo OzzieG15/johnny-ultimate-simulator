@@ -130,7 +130,7 @@ let appMode = 'campaign', spawnTeam = 'blue', pvpCoins = 600, pvpDraft = [];
 const topBar = document.createElement('div'); topBar.style.cssText = 'position:fixed;top:64px;left:10px;right:10px;display:flex;align-items:center;gap:5px;z-index:20;';
 document.body.appendChild(topBar);
 const mkBtn = (parent, txt, bg, fn, flex = '1') => { const b = document.createElement('button'); b.textContent = txt; b.style.cssText = `flex:${flex};min-width:0;padding:8px 5px;border:none;border-radius:8px;background:${bg};color:#fff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;`; b.onclick = fn; parent.appendChild(b); return b; };
-const mkSel = (parent, items, fn, flex = '1', bg = '#1e293b', border = '#38bdf8') => { const s = document.createElement('select'); s.style.cssText = `flex:${flex};min-width:0;padding:8px 4px;border-radius:8px;background:${bg};color:#fff;border:1px solid ${border};font-weight:700;font-size:12px;`; items.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; s.appendChild(o); }); s.onchange = () => fn(s.value); parent.appendChild(s); return s; };
+const mkSel = (parent, items, fn, flex = '1', bg = '#1e293b', border = '#38bdf8') => { const s = document.createElement('select'); s.style.cssText = `flex:${flex};min-width:0;padding:8px 4px;border-radius:8px;background:${bg};color:#fff;border:1px solid ${border};font-weight:700;font-size:12px;`; items.forEach(([v, l], i) => { const o = document.createElement('option'); o.value = i; o.textContent = l; s.appendChild(o); }); s.onchange = () => fn(Number(s.value)); parent.appendChild(s); return s; };
 const pvp = createPvpManager((msg) => status.textContent = msg, async (role, myList, foeList) => {
   appMode = 'pvp'; battle.clearTeam(); swoopLeft = 0; onSwoopDone = null; manualCamTimer = 0; combatCamClock = 0; arenaSel.style.display = 'none';
   for (const item of myList) await battle.spawn(item.u, role, item.x, item.z, null, item.w);
@@ -167,7 +167,7 @@ if (!arenaList.length) arenaSel.style.display = 'none';
 const unlockSkinBtn = mkBtn(topBar, 'Unlock Skins $45', '#d97706', () => {
   if (battle.state.coins < 45) { status.textContent = 'Need $45 to unlock Godzilla Skins!'; sfx.play('hit'); return; }
   battle.state.coins -= 45; battle.state.skinUnlocked = true;
-  const firstColor = (ARMORS.find((a) => a.hex && a.hex !== 0x0f0f0f) || ARMORS[1])[0];
+  const firstColor = (ARMORS || []).find((a) => a.hex && a.hex !== 0x0f0f0f) || (ARMORS && ARMORS[1]);
   if (firstColor) { battle.applyJohnnySkin(firstColor.hex); const idx = ARMORS.indexOf(firstColor); if (idx >= 0) skinSel.value = idx; }
   saveGame(battle.state); sfx.play('victory'); shake(0.18, 0.2); updateHud(); status.textContent = 'Godzilla Skins Unlocked (+8% HP/DMG)!';
 }, '1.1');
@@ -187,7 +187,7 @@ stopBtn.style.cssText = 'position:fixed;bottom:14px;right:14px;padding:8px 14px;
 const drawer = document.createElement('div'); drawer.style.cssText = 'position:fixed;top:110px;left:10px;right:10px;display:none;flex-wrap:wrap;gap:6px;background:rgba(15,23,42,0.95);padding:10px;border-radius:12px;border:1px solid #38bdf8;z-index:25;'; document.body.appendChild(drawer);
 const savedTrack = Math.max(0, Math.min(trackList.length - 1, Number(localStorage.getItem('johnnyTrack') || 0)));
 if (trackList[savedTrack]) sfx.setTrack(trackList[savedTrack].file);
-const trackSel = mkSel(drawer, trackList.length ? trackList.map((tr, idx) => [`${idx + 1}. ${tr.name}`, `${idx + 1}. ${tr.name}`]) : [['1. Default Song', '1. Default Song']], (i) => { localStorage.setItem('johnnyTrack', String(i)); sfx.muted = false; sfx.musicMuted = false; muteBtn.textContent = '🔊 Sound On'; muteSfxBtn.textContent = '🎵 Sound On'; sfx.setTrack(trackList[i].file); status.textContent = `Playing: ${trackList[i].name}`; }, '1 1 100%', '#0f172a', '#facc15');
+const trackSel = mkSel(drawer, trackList.length ? trackList.map((tr, idx) => [`${idx + 1}. ${tr.name}`, `${idx + 1}. ${tr.name}`]) : [['1. Default Song', '1. Default Song']], (i) => { localStorage.setItem('johnnyTrack', String(i)); sfx.muted = false; sfx.musicMuted = false; muteBtn.textContent = '🔊 Sound On'; muteSfxBtn.textContent = '🎵 Sound On'; if (trackList[i]) { sfx.setTrack(trackList[i].file); status.textContent = `Playing: ${trackList[i].name}`; } }, '1 1 100%', '#0f172a', '#facc15');
 trackSel.value = String(savedTrack);
 const muteBtn = mkBtn(drawer, '🎵 Music On', '#0284c7', () => { muteBtn.textContent = sfx.toggleMusic() ? '🔇 Music Off' : '🎵 Music On'; }, '1 1 44%');
 const muteSfxBtn = mkBtn(drawer, '🔊 Sound On', '#475569', () => { sfx.muted = !sfx.muted; if (sfx.muted) sfx.bgm.pause(); else if (!sfx.musicMuted) sfx.bgm.play().catch(() => {}); muteSfxBtn.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound On'; }, '1 1 44%');
