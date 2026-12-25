@@ -120,8 +120,8 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     f.hpFill.material.color.setHex(pct > 0.6 ? 0x22c55e : pct > 0.3 ? 0xfacc15 : 0xef4444);
     f.hpBg.scale.set(barScale, barScale, 1);
   }
-  function getEffectiveArmor(f) => Math.max(0.36, (f.armorMult || 1.0) - (Math.max(0, f.sc - 1.0) * 0.04) + Math.max(0, (f.sc / Math.max(0.4, f.baseSc)) - 1) * 0.16);
-  function getEffectiveDmg(f, target, mult = 1.0) => Math.round(f.dmg * (1 + (Math.max(1.0, f.sc / Math.max(0.4, f.baseSc)) - 1) * 0.32) * (f.role === 'fast' && target && target.sc >= 2.2 ? 1.28 : 1.0) * (f.role === 'ranged' ? 1.18 : 1.0) * mult);
+  function getEffectiveArmor(f) { return Math.max(0.36, (f.armorMult || 1.0) - (Math.max(0, f.sc - 1.0) * 0.04) + Math.max(0, (f.sc / Math.max(0.4, f.baseSc)) - 1) * 0.16); }
+  function getEffectiveDmg(f, target, mult = 1.0) { return Math.round(f.dmg * (1 + (Math.max(1.0, f.sc / Math.max(0.4, f.baseSc)) - 1) * 0.32) * (f.role === 'fast' && target && target.sc >= 2.2 ? 1.28 : 1.0) * (f.role === 'ranged' ? 1.18 : 1.0) * mult); }
   function applyDamage(target, rawDmg, attacker = null) {
     if (!target || target.hp <= 0) return;
     if (attacker) target.lastAttacker = attacker;
@@ -188,7 +188,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
   }
   async function spawn(unitId, team, x, z, customSize = null, weaponId = 'none', enemyMult = 1.0) {
     const def = UNITS.find((u) => u.id === unitId) || UNITS[0], isJohnny = def.id.includes('johnny'), isBoss = !isJohnny && def.id.includes('dragon');
-    const size = customSize || def.size || 1.4) * (isBoss ? 1.05 : 1.0);
+    const targetH = (customSize || def.size || 1.4) * (isBoss ? 1.05 : 1.0);
     const { mesh, clips, rawH, topY } = await loadModel(isJohnny ? 'Johnny.glb' : def.file);
     const sc = isJohnny ? getJohnnyScale(def.id, customSize) : Math.min(3.0, Math.max(isBoss ? 1.75 : 0.45, (targetH / rawH) * (isBoss ? 1.9 : 1.15)));
     mesh.scale.setScalar(sc); mesh.position.set(x, 0, z); mesh.rotation.y = team === 'blue' ? Math.PI : 0;
@@ -225,7 +225,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     const armorMult = def.role === 'tank' ? 0.72 : def.id === 'supreme_johnny' ? 0.78 : def.id === 'johnny' ? 0.82 : def.id === 'titan_johnny' ? 0.88 : def.id === 'hero_johnny' ? 0.90 : isBoss ? 0.80 : 1.0;
     const laneBias = Math.max(-1, Math.min(1, x / 10.0)) || (Math.random() > 0.5 ? 0.45 : -0.45);
     const spdVar = 0.93 + Math.random() * 0.14;
-    fighters.push({ id: def.id, wid: weaponId, name: isJohnny ? getJohnnyTitle(def.id) : def.name, role: def.role || 'fighter', mesh, hpBg, hpFill, team, isJohnny, hasSkinBoost, sc, baseSc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, ducking: false, laneBias, strafeDir: (laneBias >= 0 ? 1 : -1), strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, fscale: team, mesh, mixer, actions, curAnim: 'idle', lunge: 0, lastAttacker: null, hp: maxHp, maxHp, dmg, spd: def.spd * spdVar, sr: 0, cd: 0, range: baseRange > 0 ? Math.min(12.0, baseRange) : 0, wColor: wpn.color });
+    fighters.push({ id: def.id, wid: weaponId, name: isJohnny ? getJohnnyTitle(def.id) : def.name, role: def.role || 'fighter', mesh, hpBg, hpFill, team, isJohnny, hasSkinBoost, sc, baseSc, armorMult, vetLvl: startLvl, atkCount: 0, specCount: 0, specAnim: 0, specTimer: 0, dodgeTimer: 0, dodgeCd: 0, dodgeDir: 1, ducking: false, laneBias, strafeDir: (laneBias >= 0 ? 1 : -1), strafePhase: Math.random() * 6.28, spawnX: x, spawnZ: z, moving: false, fscale: team, mixer, actions, curAnim: 'idle', lunge: 0, lastAttacker: null, hp: maxHp, maxHp, dmg, spd: def.spd * spdVar, sr: 0, cd: 0, range: baseRange > 0 ? Math.min(12.0, baseRange) : 0, wColor: wpn.color });
     onState(fighters);
   }
   function snapshotBlues() {
@@ -300,7 +300,7 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
     return false;
   }
   function update(rawDt, camera) {
-    const dt = rawDt;
+    let dt = rawDt;
     if (state.finisher) { state.finisher.timer -= rawDt; dt = rawDt * 0.22; if (state.finisher.timer <= 0) state.finisher = null; }
     projectiles.update(dt);
     for (let i = blasts.length - 1; i >= 0; i--) {
