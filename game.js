@@ -91,12 +91,13 @@ const triggerSquadSwoop = (onDone = null) => {
 const resetCam = (forcedRed = null) => {
   swoopLeft = 0; onSwoopDone = null;
   const myTeam = getMyTeam(forcedRed), dir = myTeam === 'red' ? -1 : 1;
-  const pts = battle.fighters.map((f) => ({ x: f.mesh.position.x, y: f.sc * 0.95, z: f.mesh.position.z, r: Math.max(1.0, f.sc * 1.15), sc: f.sc }));
-  if (!pts.some((p) => p.z * dir > 4)) pts.push({ x: -4.2, y: 0.8, z: 15.8 * dir, r: 2.2, sc: 0.9 }, { x: 4.2, y: 0.8, z: 15.8 * dir, r: 2.2, sc: 0.9 });
-  if (!pts.some((p) => p.z * dir < -4)) pts.push({ x: -3.2, y: 0.8, z: -10.8 * dir, r: 1.8, sc: 0.9 }, { x: 3.2, y: 0.8, z: -10.8 * dir, r: 1.8, sc: 0.9 });
+  const myUnits = battle.fighters.filter((f) => f.team === myTeam);
+  const pts = myUnits.map((f) => ({ x: f.mesh.position.x, y: f.sc * 0.95, z: f.mesh.position.z, r: Math.max(1.2, f.sc * 1.25), sc: f.sc }));
+  if (pts.length) pts.push({ x: 0, y: 0.8, z: 2.5 * dir, r: 2.0, sc: 0.9 });
+  else pts.push({ x: -4.2, y: 0.8, z: 15.8 * dir, r: 2.2, sc: 0.9 }, { x: 4.2, y: 0.8, z: 15.8 * dir, r: 2.2, sc: 0.9 }, { x: 0, y: 0.8, z: -6.0 * dir, r: 2.0, sc: 0.9 });
   const baseYaw = (myTeam === 'red' ? Math.PI : 0) + 0.52;
   const pitch = innerWidth > innerHeight ? 0.54 : 0.46;
-  const pose = computeFrustumPose(pts, baseYaw, pitch, 1.24, 13.5, 34.0);
+  const pose = computeFrustumPose(pts, baseYaw, pitch, pts.length > 1 ? 1.22 : 1.35, 9.5, 34.0);
   controls.enableDamping = false; controls.target.set(pose.cx, pose.cy, pose.cz);
   clampCamInside(camera.position.set(pose.px, pose.py, pose.pz));
   controls.update(); controls.enableDamping = true;
@@ -114,7 +115,7 @@ const shake = (mag = 0.24, dur = 0.25) => { shakeMag = Math.max(shakeMag, mag); 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x475569, 2.4));
 const dirLight = new THREE.DirectionalLight(0xffffff, 2.0); dirLight.position.set(10, 22, 14); dirLight.castShadow = true; scene.add(dirLight);
 const dock = document.createElement('div');
-const arenaMgr = createArenaManager(scene, battleBar);
+const arenaMgr = createArenaManager(scene, dock);
 const dropZone = new THREE.Group();
 [9.6, 11.4, 13.2, 15.0].forEach((rz, idx) => {
   const band = new THREE.Mesh(new THREE.PlaneGeometry(23.2, 1.7), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: idx % 2 === 0 ? 0.16 : 0.08, side: THREE.DoubleSide }));
@@ -260,6 +261,7 @@ function refreshPickers(preferWeapon = false) {
   else { renderUnitOpts(coins, limited, prevU, 0); renderWpnOpts(coins, limited, prevW, (limited && Number(unitSel.value) >= 0) ? UNITS[Number(unitSel.value)].cost : 0); }
 }
 const refreshUnitList = () => refreshPickers(false);
+const getPwrCost = () => 60 + waveUpgrades * 50;
 function updateHud() {
   const s = battle.state, w = battle.getWaveConfig(s.wave), reds = battle.fighters.filter((f) => f.team === 'red').length, blues = battle.fighters.filter((f) => f.team === 'blue').length;
   s.bestWave = Math.max(s.bestWave || 1, s.wave || 1);
@@ -280,8 +282,7 @@ function updateHud() {
   skinSel.style.display = (!s.running && canPickFreeSkin) ? 'block' : 'none';
   const showRefund = !s.running && (appMode === 'campaign' || appMode === 'pvp' || appMode === 'sandbox');
   refundBtn.style.display = showRefund ? 'block' : 'none'; if (!showRefund && refundMode) { refundMode = false; updateRefundBtn(); }
-  autoBtn.style.display = (s.running || appMode === 'campaign') ? 'block' : 'none';
-  autoBtn.style.display = (s.running || appMode === 'survival') ? 'block' : 'none'; fightBtn.style.display = (s.running || appMode === 'survival') ? 'block' : 'none';
+  autoBtn.style.display = (s.running || appMode === 'survival') ? 'none' : 'block'; fightBtn.style.display = (s.running || appMode === 'survival') ? 'none' : 'block';
   nxtBtn.style.display = (!s.running && (s.waveWon || s.waveLost) && appMode === 'campaign') ? 'block' : 'none';
   pwrBtn.style.display = (!s.running && (appMode === 'campaign' || appMode === 'pvp')) ? 'block' : 'none';
   const pCost = getPwrCost(); pwrBtn.textContent = waveUpgrades >= 2 ? '⚡ Maxed' : `⚡ +$${pCost}`;
@@ -473,8 +474,7 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
   const initSquad = (savedData && savedData.waveStartSquad) ? savedData.waveStartSquad : [];
   for (let i = 0; i < initSquad.length; i++) { const b = initSquad[i], slot = battle.getFormSlot(i, initSquad.length, false, 1.0); await battle.spawn(b.id, 'blue', slot.x, slot.z, null, b.wid || 'none'); }
   if (!battle.fighters.some((f) => f.team === 'blue') && (battle.state.coins || 0) < 15) battle.state.coins = Math.max(battle.state.waveStartCoins || 0, 120 + battle.state.wave * 60);
-    await battle.loadWave(battle.state.wave);
+  await battle.loadWave(battle.state.wave);
   resetCam(false);
 })();
 })();
-
