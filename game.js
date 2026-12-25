@@ -276,7 +276,7 @@ function updateHud() {
   modeSel.style.display = s.running ? 'none' : 'block'; unitSel.style.display = appMode === 'lab' ? 'none' : 'block';
   pickRow.style.display = appMode === 'lab' ? 'none' : 'flex'; battleBar.style.display = appMode === 'lab' ? 'none' : 'flex';
   labBar.style.display = appMode === 'lab' ? 'flex' : 'none';
-  arenaSel.style.display = (!s.running && (arenaPicked || appMode === 'survival') && arenaList.length) ? 'block' : 'none';
+  arenaSel.style.display = (!s.running && appMode !== 'pvp' && arenaList.length) ? 'block' : 'none';
   const canPickFreeSkin = appMode === 'sandbox' || (appMode === 'campaign' && s.skinUnlocked);
   unlockSkinBtn.style.display = (!s.running && appMode === 'campaign' && !s.skinUnlocked) ? 'block' : 'none';
   skinSel.style.display = (!s.running && canPickFreeSkin) ? 'block' : 'none';
