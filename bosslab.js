@@ -13,14 +13,18 @@ export const MOUNTS = ['Godzilla Spines', 'Mecha Jet Wings', 'Quad Doom Turrets'
 export function createBossLab(scene, sfx) {
   const root = new THREE.Group(); root.visible = false; scene.add(root);
   let johnny = null, mixer = null, armorIdx = 0, mountIdx = 0, animMode = 'idle', animTimer = 0;
-  const mountGroups = [], origMats = new Map(), fx = [];
+  const mountGroups = [], fx = [];
   const glowMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 2.4 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 });
   new GLTFLoader().load('./Johnny.glb', (g) => {
     johnny = g.scene;
-    const box = new THREE.Box3().setFromObject(johnny);
-    const sz = box.getSize(new THREE.Vector3());
-    const sc = 3.2 / Math.max(0.5, sz.y);
+    let spineBone = null;
+    johnny.traverse((c) => {
+      if (c.isMesh || c.isSkinnedMesh) { c.visible = true; c.frustumCulled = false; }
+      if (!spineBone && c.isBone && /spine2|spine1|chest|upperchest|spine|torso/i.test(c.name)) spineBone = c;
+    });
+    const box = new THREE.Box3().setFromObject(johnny), sz = box.getSize(new THREE.Vector3()), rawH = Math.max(0.5, sz.y);
+    const sc = 3.2 / rawH;
     johnny.scale.setScalar(sc);
     johnny.position.y = -box.min.y * sc;
     root.add(johnny);
@@ -32,9 +36,21 @@ export function createBossLab(scene, sfx) {
     const addM = (grp, geo, mat, x, y, z, rx = 0, rz = 0) => {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); grp.add(m);
     };
+    const gearHolder = new THREE.Group();
+    const unitScale = rawH / 2.0;
+    if (spineBone) {
+      const boneWorld = new THREE.Vector3();
+      spineBone.getWorldScale(boneWorld);
+      const localScale = (unitScale / Math.max(0.01, boneWorld.y)) * sc;
+      gearHolder.scale.setScalar(localScale);
+      gearHolder.position.set(0, -1.42 * localScale, -0.04 * localScale);
+      spineBone.add(gearHolder);
+    } else {
+      gearHolder.scale.setScalar(unitScale);
+      johnny.add(gearHolder);
+    }
     const g0 = new THREE.Group();
-    [[0, 1.92, 0.01, 0.13, 0.028, -0.22], [0, 1.62, -0.03, 0.15, 0.03, -0.4], [0, 1.09, -0.075, 0.14, 0.028, -0.58], [0, 1.84, -0.1, 0.12, 0.024, -0.78]].forEach(([x, y, z, l, r, rx]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 4), glowMat, x, y, z, rx));
-    [[0, 1.66, -0.19, 0.28, 0.038], [0, 1.5, -0.22, 0.36, 0.048], [0, 1.34, -0.22, 0.38, 0.048], [0, 1.19, -0.2, 0.26, 0.038], [-0.145, 0.945, -0.095, 0.14, 0.024], [0.145, 0.945, -0.095, 0.14, 0.024]].forEach(([x, y, z, l, r]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 4), glowMat, x, y, z, -1.05));
+    [[0, 1.68, -0.20, 0.34, 0.048], [0, 1.50, -0.24, 0.44, 0.060], [0, 1.32, -0.24, 0.46, 0.060], [0, 1.15, -0.21, 0.32, 0.046], [-0.15, 1.44, -0.20, 0.24, 0.034], [0.15, 1.44, -0.20, 0.24, 0.034]].forEach(([x, y, z, l, r]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 4), glowMat, x, y, z, -1.05));
     const g1 = new THREE.Group(); g1.visible = false;
     [-1, 1].forEach((s) => {
       addM(g1, new THREE.BoxGeometry(0.75, 0.28, 0.06), darkMat, s * 0.48, 1.35, -0.2, 0, -s * 0.35);
@@ -51,7 +67,7 @@ export function createBossLab(scene, sfx) {
       addM(g3, new THREE.CylinderGeometry(0.04, 0.05, 0.75, 8), darkMat, s, 1.65, -0.2);
       [1.45, 1.65, 1.85].forEach((y) => addM(g3, new THREE.TorusGeometry(0.11, 0.025, 6, 14), glowMat, s, y, -0.2, Math.PI / 2));
     });
-    [g0, g1, g2, g3].forEach((m) => { johnny.add(m); mountGroups.push(m); });
+    [g0, g1, g2, g3].forEach((m) => { gearHolder.add(m); mountGroups.push(m); });
   });
   function cycleArmor() {
     if (!johnny) return '';
@@ -84,7 +100,7 @@ export function createBossLab(scene, sfx) {
   function update(dt, t) {
     if (!root.visible) return;
     if (mixer) mixer.update(dt);
-    if (johnny) {
+    if (johnny && !mixer) {
       if (animTimer > 0) { animTimer -= dt; johnny.position.y = animMode === 'stomp' ? Math.abs(Math.sin(animTimer * 10)) * 0.9 : 0; johnny.rotation.x = animMode === 'roar' ? -0.18 : 0; }
       else { johnny.position.y = Math.sin(t * 2.6) * 0.06; johnny.rotation.x = 0; johnny.rotation.z = Math.sin(t * 1.6) * 0.03; }
     }
