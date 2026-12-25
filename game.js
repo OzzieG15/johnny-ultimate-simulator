@@ -473,6 +473,8 @@ const clock = new THREE.Clock(), camGoal = new THREE.Vector3(), posGoal = new TH
   const initSquad = (savedData && savedData.waveStartSquad) ? savedData.waveStartSquad : [];
   for (let i = 0; i < initSquad.length; i++) { const b = initSquad[i], slot = battle.getFormSlot(i, initSquad.length, false, 1.0); await battle.spawn(b.id, 'blue', slot.x, slot.z, null, b.wid || 'none'); }
   if (!battle.fighters.some((f) => f.team === 'blue') && (battle.state.coins || 0) < 15) battle.state.coins = Math.max(battle.state.waveStartCoins || 0, 120 + battle.state.wave * 60);
-  await battle.loadWave(battle.state.wave);
+    await battle.loadWave(battle.state.wave);
   resetCam(false);
 })();
+})();
+
