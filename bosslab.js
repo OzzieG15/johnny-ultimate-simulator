@@ -1,33 +1,44 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const ARMORS = [
-  { name: '🎨 Original Tactical', hex: null, metal: 0.2 },
-  { name: '⚡ Electric Cyan Godzilla', hex: 0x00f0ff, metal: 0.35 },
-  { name: '🩷 Evolved Pink Godzilla', hex: 0xff1aff, metal: 0.35 },
-  { name: '🔥 Burning Magma Godzilla', hex: 0xff5500, metal: 0.35 },
-  { name: '🔮 Shin Purple Godzilla', hex: 0xa020ff, metal: 0.45 },
-  { name: '👑 Cyber Gold Armor', hex: 0xfacc15, metal: 0.75 },
-  { name: '🌋 Molten Lava Armor', hex: 0xff4500, metal: 0.45 }
+  { name: 'Original Tactical', hex: null, metal: 0.2 },
+  { name: 'Electric Cyan Godzilla', hex: 0x00f0ff, metal: 0.35 },
+  { name: 'Evolved Pink Godzilla', hex: 0xff1aff, metal: 0.35 },
+  { name: 'Burning Magma Godzilla', hex: 0xff5500, metal: 0.35 },
+  { name: 'Shin Purple Godzilla', hex: 0xa020f0, metal: 0.45 },
+  { name: 'Cyber Gold Armor', hex: 0xfacc15, metal: 0.75 },
+  { name: 'Molten Lava Armor', hex: 0xff4500, metal: 0.45 }
 ];
-export const MOUNTS = ['🦖 Godzilla Spines', '🚀 Mecha Jet Wings', '🔫 Quad Doom Turrets', '⚡ Tesla Coils'];
+export const MOUNTS = ['Godzilla Spines', 'Mecha Jet Wings', 'Quad Doom Turrets', 'Tesla Coils'];
 export function createBossLab(scene, sfx) {
   const root = new THREE.Group(); root.visible = false; scene.add(root);
-  let johnny = null, armorIdx = 0, mountIdx = 0, animMode = 'idle', animTimer = 0;
+  let johnny = null, mixer = null, armorIdx = 0, mountIdx = 0, animMode = 'idle', animTimer = 0;
   const mountGroups = [], origMats = new Map(), fx = [];
   const glowMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 2.4 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
-  new GLTFLoader().load('./Johnny Unleashed.glb', (g) => {
-    johnny = g.scene; johnny.scale.setScalar(2.3); root.add(johnny);
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 });
+  new GLTFLoader().load('./Johnny.glb', (g) => {
+    johnny = g.scene;
+    const box = new THREE.Box3().setFromObject(johnny);
+    const sz = box.getSize(new THREE.Vector3());
+    const sc = 3.2 / Math.max(0.5, sz.y);
+    johnny.scale.setScalar(sc);
+    johnny.position.y = -box.min.y * sc;
+    root.add(johnny);
+    if (g.animations && g.animations.length) {
+      mixer = new THREE.AnimationMixer(johnny);
+      const idle = g.animations.find((c) => /idle|stand|breath/i.test(c.name)) || g.animations[0];
+      if (idle) mixer.clipAction(idle).play();
+    }
     const addM = (grp, geo, mat, x, y, z, rx = 0, rz = 0) => {
       const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); grp.add(m);
     };
     const g0 = new THREE.Group();
-    [[0, 1.92, 0.01, 0.13, 0.026, -0.22], [0, 1.92, -0.03, 0.15, 0.03, -0.4], [0, 1.89, -0.075, 0.14, 0.028, -0.58], [0, 1.84, -0.1, 0.12, 0.024, -0.78]].forEach(([x, y, z, l, r, rx]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 4), glowMat, x, y, z, rx));
-    [[0, 1.66, -0.19, 0.28, 0.038], [0, 1.5, -0.22, 0.36, 0.048], [0, 1.34, -0.22, 0.36, 0.048], [0, 1.19, -0.2, 0.26, 0.036], [-0.145, 0.045, -0.095, 0.14, 0.024], [0.145, 0.045, -0.095, 0.14, 0.024]].forEach(([x, y, z, l, r]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 3), glowMat, x, y, z, -1.05));
+    [[0, 1.92, 0.01, 0.13, 0.028, -0.22], [0, 1.62, -0.03, 0.15, 0.03, -0.4], [0, 1.09, -0.075, 0.14, 0.028, -0.58], [0, 1.84, -0.1, 0.12, 0.024, -0.78]].forEach(([x, y, z, l, r, rx]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 4), glowMat, x, y, z, rx));
+    [[0, 1.66, -0.19, 0.28, 0.038], [0, 1.5, -0.22, 0.36, 0.048], [0, 1.34, -0.22, 0.38, 0.048], [0, 1.19, -0.2, 0.26, 0.038], [-0.145, 0.945, -0.095, 0.14, 0.024], [0.145, 0.945, -0.095, 0.14, 0.024]].forEach(([x, y, z, l, r]) => addM(g0, new THREE.CylinderGeometry(0, r, l, 4), glowMat, x, y, z, -1.05));
     const g1 = new THREE.Group(); g1.visible = false;
     [-1, 1].forEach((s) => {
-      addM(g1, new THREE.BoxGeometry(0.75, 0.28, 0.06), darkMat, s * 0.48, 1.55, -0.2, 0, -s * 0.35);
-      addM(g1, new THREE.BoxGeometry(0.82, 0.07, 0.08), glowMat, s * 0.5, 1.66, -0.2, 0, -s * 0.35);
+      addM(g1, new THREE.BoxGeometry(0.75, 0.28, 0.06), darkMat, s * 0.48, 1.35, -0.2, 0, -s * 0.35);
+      addM(g1, new THREE.BoxGeometry(0.82, 0.07, 0.08), glowMat, s * 0.5, 1.08, -0.2, 0, -s * 0.35);
       addM(g1, new THREE.CylinderGeometry(0.06, 0.08, 0.32, 8), glowMat, s * 0.26, 1.28, -0.24);
     });
     const g2 = new THREE.Group(); g2.visible = false;
@@ -36,9 +47,9 @@ export function createBossLab(scene, sfx) {
       addM(g2, new THREE.CylinderGeometry(0.05, 0.05, 0.48, 8), glowMat, x, y, -0.05, Math.PI / 2);
     });
     const g3 = new THREE.Group(); g3.visible = false;
-    [-0.22, 0.22].forEach((x) => {
-      addM(g3, new THREE.CylinderGeometry(0.04, 0.05, 0.75, 8), darkMat, x, 1.65, -0.2);
-      [1.45, 1.65, 1.85].forEach((y) => addM(g3, new THREE.TorusGeometry(0.11, 0.025, 6, 14), glowMat, x, y, -0.2, Math.PI / 2));
+    [-0.22, 0.22].forEach((s) => {
+      addM(g3, new THREE.CylinderGeometry(0.04, 0.05, 0.75, 8), darkMat, s, 1.65, -0.2);
+      [1.45, 1.65, 1.85].forEach((y) => addM(g3, new THREE.TorusGeometry(0.11, 0.025, 6, 14), glowMat, s, y, -0.2, Math.PI / 2));
     });
     [g0, g1, g2, g3].forEach((m) => { johnny.add(m); mountGroups.push(m); });
   });
@@ -55,12 +66,12 @@ export function createBossLab(scene, sfx) {
     mountGroups.forEach((g, i) => g.visible = i === mountIdx);
     sfx.play('rocket'); return MOUNTS[mountIdx];
   }
-  function burst(cnt, y0, vz, sy, drop = false) {
+  function burst(cnt, y0, vz, vy, drop = false) {
     const col = ARMORS[armorIdx].hex || 0x00f0ff;
     for (let i = 0; i < cnt; i++) {
       const p = new THREE.Mesh(new THREE.SphereGeometry(drop ? 0.55 : 0.22, 8, 8), new THREE.MeshBasicMaterial({ color: col }));
-      p.position.set(drop ? (Math.random() - 0.5) * 14 : (Math.random() - 0.5) * 0.5, drop ? 16 + Math.random() * 8 : y0, drop ? (Math.random() - 0.5) * 14 : 1.1);
-      p.userData = { vx: (Math.random() - 0.5) * 0.08, vy: drop ? -0.45 : (Math.random() - 0.5) * sy, vz: drop ? 0 : vz + Math.random() * 0.14, life: 44 };
+      p.position.set(drop ? (Math.random() - 0.5) * 14 : (Math.random() - 0.5) * 0.5, drop ? 10 + Math.random() * 8 : y0, drop ? (Math.random() - 0.5) * 14 : 1.1);
+      p.userData = { vx: (Math.random() - 0.5) * 0.08, vy: drop ? -0.45 : (Math.random() - 0.5) * vy, vz: drop ? 0 : vz + Math.random() * 0.14, life: 44 };
       root.add(p); fx.push(p);
     }
   }
@@ -72,9 +83,10 @@ export function createBossLab(scene, sfx) {
   }
   function update(dt, t) {
     if (!root.visible) return;
+    if (mixer) mixer.update(dt);
     if (johnny) {
       if (animTimer > 0) { animTimer -= dt; johnny.position.y = animMode === 'stomp' ? Math.abs(Math.sin(animTimer * 10)) * 0.9 : 0; johnny.rotation.x = animMode === 'roar' ? -0.18 : 0; }
-      else { johnny.position.y = Math.sin(t * 2.6) * 0.06; johnny.rotation.x = 0; johnny.rotation.z = Math.sin(t * 1.8) * 0.03; }
+      else { johnny.position.y = Math.sin(t * 2.6) * 0.06; johnny.rotation.x = 0; johnny.rotation.z = Math.sin(t * 1.6) * 0.03; }
     }
     for (let i = fx.length - 1; i >= 0; i--) {
       const p = fx[i]; p.position.x += p.userData.vx; p.position.y += p.userData.vy; p.position.z += p.userData.vz;
