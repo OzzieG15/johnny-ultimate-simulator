@@ -61,7 +61,14 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
           }
           loader.load(`./${uniqueFiles[idx]}`, (g) => {
             g.scene.traverse((c) => { if (c.isMesh || c.isSkinnedMesh) { c.visible = true; c.frustumCulled = false; } });
-            const box = new THREE.Box3().setFromObject(g.scene), sz = box.getSize(new THREE.Vector3());
+            const box = new THREE.Box3().setFromObject(g.scene), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+            if (file === 'Johnny.glb') {
+              const wrap = new THREE.Group();
+              g.scene.position.set(-ctr.x, -box.min.y, -ctr.z);
+              wrap.add(g.scene);
+              const nBox = new THREE.Box3().setFromObject(wrap), nSz = nBox.getSize(new THREE.Vector3());
+              return res({ scene: wrap, clips: g.animations || [], rawH: Math.max(0.01, nSz.y || 2), topY: Math.max(0.01, nBox.max.y || 2) });
+            }
             res({ scene: g.scene, clips: g.animations || [], rawH: Math.max(0.01, sz.y || 2), topY: Math.max(0.01, box.max.y || 2) });
           }, undefined, () => tryNext(idx + 1));
         };
@@ -78,20 +85,20 @@ export function createBattleManager(scene, sfx, onState, obstacles = []) {
       if (c.userData && c.userData.jGear && c.parent) c.parent.remove(c);
       if (!spineBone && c.isBone && /spine2|spine1|chest|upperchest|spine|torso/i.test(c.name)) spineBone = c;
     });
-    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.3 }), dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.25 });
+    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.4 }), dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.25 });
     const grp = new THREE.Group(); grp.userData.jGear = true;
     const add = (g, m, p, rx = 0, rz = 0) => { const s = new THREE.Mesh(g, m); s.position.set(...p); s.rotation.set(rx, 0, rz); grp.add(s); };
-    if (mIdx === 1) [-1, 1].forEach((s) => { add(new THREE.BoxGeometry(0.55, 0.06, 0.22), dark, [s * 0.42, 1.52, -0.22], 0, -s * 0.25); add(new THREE.BoxGeometry(0.45, 0.04, 0.18), mat, [s * 0.48, 1.48, -0.22], 0, -s * 0.25); });
-    else if (mIdx === 2) [-0.24, 0.24].forEach((x) => { add(new THREE.CylinderGeometry(0.05, 0.06, 0.42, 8), dark, [x, 1.62, -0.16], Math.PI / 2); add(new THREE.SphereGeometry(0.045, 8, 8), mat, [x, 1.62, 0.04]); });
-    else if (mIdx === 3) { add(new THREE.BoxGeometry(0.22, 0.22, 0.12), dark, [0, 1.5, -0.18]); [-0.22, 0.22].forEach((x) => { add(new THREE.CylinderGeometry(0.03, 0.04, 0.55, 8), dark, [x, 1.68, -0.22]); add(new THREE.TorusGeometry(0.09, 0.02, 6, 16), mat, [x, 1.86, -0.20], Math.PI / 2); }); }
-    else [[0, 1.68, -0.20, 0.34, 0.048], [0, 1.50, -0.24, 0.44, 0.060], [0, 1.32, -0.24, 0.46, 0.060], [0, 1.15, -0.21, 0.32, 0.046], [-0.15, 1.44, -0.20, 0.24, 0.034], [0.15, 1.44, -0.20, 0.24, 0.034]].forEach(([x, y, z, l, r]) => add(new THREE.CylinderGeometry(0, r, l, 4), mat, [x, y, z], -1.05));
+    if (mIdx === 1) [-1, 1].forEach((s) => { add(new THREE.BoxGeometry(0.65, 0.08, 0.26), dark, [s * 0.48, 0.15, -0.32], 0, -s * 0.25); add(new THREE.BoxGeometry(0.55, 0.05, 0.20), mat, [s * 0.54, 0.11, -0.32], 0, -s * 0.25); });
+    else if (mIdx === 2) [-0.26, 0.26].forEach((x) => { add(new THREE.CylinderGeometry(0.06, 0.07, 0.46, 8), dark, [x, 0.25, -0.24], Math.PI / 2); add(new THREE.SphereGeometry(0.055, 8, 8), mat, [x, 0.25, -0.02]); });
+    else if (mIdx === 3) { add(new THREE.BoxGeometry(0.26, 0.26, 0.14), dark, [0, 0.12, -0.28]); [-0.24, 0.24].forEach((x) => { add(new THREE.CylinderGeometry(0.035, 0.045, 0.60, 8), dark, [x, 0.32, -0.30]); add(new THREE.TorusGeometry(0.11, 0.025, 6, 16), mat, [x, 0.52, -0.28], Math.PI / 2); }); }
+    else [[0, 0.34, -0.26, 0.42, 0.065], [0, 0.14, -0.32, 0.54, 0.080], [0, -0.06, -0.32, 0.56, 0.080], [0, -0.25, -0.28, 0.40, 0.060], [-0.18, 0.08, -0.26, 0.30, 0.045], [0.18, 0.08, -0.26, 0.30, 0.045]].forEach(([x, y, z, l, r]) => add(new THREE.CylinderGeometry(0, r, l, 4), mat, [x, y, z], -1.15));
     const unitScale = rawH / 2.0;
     if (spineBone) {
       const bw = new THREE.Vector3(); spineBone.getWorldScale(bw);
       const ls = (unitScale / Math.max(0.001, bw.y)) * (mesh.scale.y || 1);
-      grp.scale.setScalar(ls); grp.position.set(0, -1.42 * ls, -0.05 * ls);
+      grp.scale.setScalar(ls);
       spineBone.add(grp);
-    } else { grp.scale.setScalar(unitScale); mesh.add(grp); }
+    } else { grp.scale.setScalar(unitScale); grp.position.y = 1.35 * unitScale; mesh.add(grp); }
   }
   function applyJohnnySkin(colHex) {
     state.johnnyColor = colHex;
