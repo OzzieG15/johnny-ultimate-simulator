@@ -416,7 +416,7 @@ const pwrBtn = mkBtn(battleBar, '⚡ +$60', '#9333ea', () => {
 });
 const nxtBtn = mkBtn(battleBar, '🔄 Reset', '#ea580c', async () => {
   refundMode = false; updateRefundBtn(); squadSwooped = false; battle.state.running = false; battle.state.finisher = null; overlay.style.display = 'none'; waveUpgrades = 0;
-  if (appMode === 'pvp') { battle.clearTeam(); pvpCoins = 600; pvpDraft = []; resetCam(pvp.getRole() === 'client' || spawnTeam === 'red'); updateHud(); return; }
+if (appMode === 'pvp') { pvp.resetRound(true); battle.clearTeam(); pvpCoins = 600; pvpDraft = []; resetCam(pvp.getRole() === 'client' || spawnTeam === 'red'); updateHud(); return; }
   const won = battle.state.waveWon, restore = !won && appMode === 'campaign';
   if (won) { battle.state.wave += 1; battle.state.bestWave = Math.max(battle.state.bestWave, battle.state.wave); }
   if (!won && !restore) battle.clearTeam();
