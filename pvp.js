@@ -1,11 +1,19 @@
 export function createPvpManager(onStatus, onMatched) {
   let pollTimer = null, role = null, roomCode = '', connected = false, localSquad = [], remoteSquad = null, localReady = false, matched = false, seenIds = new Set();
-  const topicUrl = (code) => 'https://' + 'ntfy.sh/johnny-pvp-' + code;
+  const baseUrl = 'https://' + 'ntfy.sh';
   async function postMsg(code, payload) {
-    if (!code) return;
+    if (!code) return false;
     try {
-      await fetch(topicUrl(code), { method: 'POST', body: JSON.stringify({ ...payload, from: role, ts: Date.now() }) });
-    } catch (_) {}
+      const res = await fetch(baseUrl, {
+        method: 'POST',
+        body: JSON.stringify({ topic: 'johnny-pvp-' + code, message: JSON.stringify({ ...payload, from: role, ts: Date.now() }) })
+      });
+      if (!res.ok) { onStatus(`⚠️ Relay HTTP ${res.status}`); return false; }
+      return true;
+    } catch (e) {
+      onStatus(`⚠️ Network blocked: ${e && e.message ? e.message : 'fetch error'}`);
+      return false;
+    }
   }
   function handleMsg(msg) {
     if (!msg || !msg.type || msg.from === role) return;
@@ -29,7 +37,8 @@ export function createPvpManager(onStatus, onMatched) {
   async function pollOnce(code) {
     if (!code || roomCode !== code) return;
     try {
-      const res = await fetch(topicUrl(code) + '/json?poll=1&since=all', { cache: 'no-store' });
+      const res = await fetch(`${baseUrl}/johnny-pvp-${code}/json?poll=1&since=all`, { cache: 'no-store' });
+      if (!res.ok) return;
       const text = await res.text();
       for (const line of text.split('\n')) {
         if (!line.trim()) continue;
@@ -38,7 +47,7 @@ export function createPvpManager(onStatus, onMatched) {
         if (!outer || outer.event !== 'message' || !outer.id || seenIds.has(outer.id)) continue;
         seenIds.add(outer.id);
         let msg = null;
-        try { msg = JSON.parse(outer.message); } catch (_) {}
+        try { msg = typeof outer.message === 'string' ? JSON.parse(outer.message) : outer.message; } catch (_) {}
         handleMsg(msg);
       }
     } catch (_) {}
@@ -60,9 +69,9 @@ export function createPvpManager(onStatus, onMatched) {
     if (clean.length !== 4) { onStatus('⚠️ Enter the 4-digit Room Code!'); return false; }
     close(); role = 'red'; roomCode = clean;
     onStatus(`⏳ Joining Room ${clean}...`);
-    await postMsg(clean, { type: 'hello' });
-    startPolling(clean);
-    return true;
+    const ok = await postMsg(clean, { type: 'hello' });
+    if (ok) startPolling(clean);
+    return ok;
   }
   function setReady(squad) {
     localSquad = squad; localReady = true;
