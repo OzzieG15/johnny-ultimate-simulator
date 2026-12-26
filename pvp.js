@@ -1,12 +1,22 @@
 export function createPvpManager(onStatus, onMatched) {
   let PeerCls = null, peer = null, conn = null, role = null, roomCode = '', localSquad = [], remoteSquad = null, localReady = false;
+  function loadScript(url) {
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = url; s.async = true;
+      s.onload = () => window.Peer ? res(window.Peer) : rej(new Error('No Peer'));
+      s.onerror = () => rej(new Error('Script failed'));
+      document.head.appendChild(s);
+    });
+  }
   async function ensurePeerLib() {
     if (PeerCls) return PeerCls;
-    const mod = await import('https://esm.sh');
-    PeerCls = mod.Peer || mod.default?.Peer || mod.default;
+    if (window.Peer) { PeerCls = window.Peer; return PeerCls; }
+    const pkg = '/peerjs@1.5.4/dist/peerjs.min.js';
+    try { PeerCls = await loadScript('https://' + 'unpkg.com' + pkg); }
+    catch { PeerCls = await loadScript('https://' + 'cdn.jsdelivr.net/npm' + pkg); }
     return PeerCls;
   }
-  const peerCfg = { config: { iceServers: [{ urls: 'stun:google.com' }, { urls: 'stun:google.com' }] } };
   function wireConn(c) {
     conn = c;
     c.on('open', () => {
@@ -31,7 +41,7 @@ export function createPvpManager(onStatus, onMatched) {
       roomCode = String(Math.floor(1000 + Math.random() * 9000));
       onStatus(`⏳ Creating Room ${roomCode}...`);
       const Peer = await ensurePeerLib();
-      peer = new Peer('johnny-pvp-' + roomCode, peerCfg);
+      peer = new Peer('johnny-pvp-' + roomCode);
       peer.on('open', () => onStatus(`📡 Room Code: ${roomCode} (Tell Player 2 to Join!)`));
       peer.on('connection', (c) => wireConn(c));
       peer.on('error', (err) => onStatus(`⚠️ ${err?.type === 'unavailable-id' ? 'Room busy—tap Host again!' : 'Connection error—tap Host again!'}`));
@@ -45,7 +55,7 @@ export function createPvpManager(onStatus, onMatched) {
       close(); role = 'red'; roomCode = clean;
       onStatus(`⏳ Joining Room ${clean}...`);
       const Peer = await ensurePeerLib();
-      peer = new Peer(peerCfg);
+      peer = new Peer();
       peer.on('open', () => wireConn(peer.connect('johnny-pvp-' + clean, { reliable: true })));
       peer.on('error', () => onStatus(`⚠️ Could not find Room ${clean}. Check code!`));
       return true;
