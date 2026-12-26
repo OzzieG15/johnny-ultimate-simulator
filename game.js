@@ -283,11 +283,11 @@ function updateHud() {
   const showRefund = !s.running && (appMode === 'campaign' || appMode === 'pvp' || appMode === 'sandbox');
   refundBtn.style.display = showRefund ? 'block' : 'none'; if (!showRefund && refundMode) { refundMode = false; updateRefundBtn(); }
   autoBtn.style.display = (s.running || appMode === 'survival') ? 'none' : 'block'; fightBtn.style.display = (s.running || appMode === 'survival') ? 'none' : 'block';
-  nxtBtn.style.display = (!s.running && (s.waveWon || s.waveLost) && appMode === 'campaign') ? 'block' : 'none';
+  nxtBtn.style.display = (!s.running && ((appMode === 'campaign' && (s.waveWon || s.waveLost)) || (appMode === 'pvp' && (blues > 0 || reds > 0)))) ? 'block' : 'none';
   pwrBtn.style.display = (!s.running && (appMode === 'campaign' || appMode === 'pvp')) ? 'block' : 'none';
   const pCost = getPwrCost(); pwrBtn.textContent = waveUpgrades >= 2 ? '⚡ Maxed' : `⚡ +$${pCost}`;
   pwrBtn.style.opacity = (waveUpgrades >= 2 || (appMode === 'campaign' && s.coins < pCost)) ? '0.45' : '1';
-  nxtBtn.textContent = s.waveWon ? (s.wave >= 15 ? `🔥 Wave ${s.wave + 1}` : '⏭️ Next Wave') : '🔄 Retry Wave';
+  nxtBtn.textContent = appMode === 'pvp' ? '🔄 Reset' : s.waveWon ? (s.wave >= 15 ? `🔥 Wave ${s.wave + 1}` : '⏭️ Next Wave') : '🔄 Retry Wave';
   if (!s.running && appMode === 'campaign') saveGame(s);
   if (appMode === 'pvp' && !s.running && (blues > 0 || reds > 0)) status.textContent = blues > reds ? '🏆 BLUE WINS! Tap Reset!' : '🏆 RED WINS! Tap Reset!';
   else if (appMode === 'survival') status.textContent = `💀 Survival W${s.survWave} | Left: ${reds}`;
